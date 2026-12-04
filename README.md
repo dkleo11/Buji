@@ -24,7 +24,11 @@ Buji/        # SwiftUI app 本体
 ml/          # ML 部分：训练与实验代码
 ```
 
-ML 部分只包含代码；数据集、虚拟环境与训练产物不入库。App 内置的 Core ML 模型（FabricPatternNet、MobileCLIP）为发布产物，随 app 打包。
+ML 部分只包含代码；数据集、虚拟环境与训练产物不入库。
+
+### Core ML 模型
+
+App 依赖三个 Core ML 模型（FabricPatternNet、MobileClipS0Image、MobileClipS1Image），因超过 GitHub 仓库文件限制，模型源文件（`.mlpackage`）不进 git，挂在 [Release 附件](https://github.com/dkleo11/Buji/releases) `Buji-Models-<版本>.zip`。构建前解压到 `Buji/Resources/Models/` 即可。
 
 ## 构建
 
