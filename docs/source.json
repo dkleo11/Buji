@@ -1,0 +1,42 @@
+{
+  "name": "Buji",
+  "identifier": "com.leo.buji.source",
+  "subtitle": "布料记录与识别",
+  "description": "布迹官方软件源。布迹是一款面向布料爱好者的 iOS 记录应用：拍照即可自动识别布料的颜色与花纹，帮助你管理布料收藏、辅料与缝纫作品。",
+  "website": "https://github.com/dkleo11/Buji",
+  "iconURL": "https://dkleo11.github.io/Buji/icon.png",
+  "tintColor": "#A0664A",
+  "featuredApps": [
+    "com.leo.buji"
+  ],
+  "apps": [
+    {
+      "name": "布迹",
+      "bundleIdentifier": "com.leo.buji",
+      "developerName": "dkleo11",
+      "subtitle": "拍照识别布料颜色与花纹",
+      "localizedDescription": "布迹是一款面向布料爱好者的记录应用。拍摄或选择布料照片，App 自动识别其颜色与花纹类型（完全离线的 Core ML 识别），并帮你管理布料收藏、辅料与缝纫作品。\n\n主要功能：\n\n• 布料识别：拍照/选图自动识别颜色（含中文名称）与花纹类型，无需网络。\n• 布料库：收藏、备注、筛选与排序，掌握自己的布料库存。\n• 辅料管理：辅料记录与成本计算。\n• 作品记录：记录每件作品用了哪块布、用量与用途。\n• 数据管理：本地备份与恢复。\n• 外观：深浅色模式与备选应用图标切换。\n\n隐私：不含任何遥测或第三方网络请求，数据仅存储在设备本地。\n\n系统要求：iOS 17.0 或更高版本，支持 iPhone。本应用通过 AltStore 以本地开发签名方式安装，需按 AltStore 机制定期刷新。",
+      "iconURL": "https://dkleo11.github.io/Buji/icon.png",
+      "tintColor": "#A0664A",
+      "category": "lifestyle",
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSCameraUsageDescription": "拍摄布料照片，用于自动识别布料的颜色与花纹。",
+          "NSPhotoLibraryUsageDescription": "从相册选择布料或作品照片。"
+        }
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "1",
+          "date": "2026-12-04T07:18:00Z",
+          "downloadURL": "https://github.com/dkleo11/Buji/releases/download/v1.0.0/Buji-1.0.0.ipa",
+          "size": 221697375,
+          "localizedDescription": "首个公开发布：布料颜色与花纹离线识别、布料库、辅料与作品记录、本地备份。",
+          "minOSVersion": "17.0"
+        }
+      ]
+    }
+  ]
+}
