@@ -1,0 +1,302 @@
+{
+ "solid#0": {
+  "cls": "solid",
+  "text": "a close-up photo of plain fabric"
+ },
+ "solid#1": {
+  "cls": "solid",
+  "text": "a photo of plain fabric texture"
+ },
+ "solid#2": {
+  "cls": "solid",
+  "text": "a flat lay of plain fabric"
+ },
+ "solid#3": {
+  "cls": "solid",
+  "text": "a close-up photo of solid color fabric"
+ },
+ "solid#4": {
+  "cls": "solid",
+  "text": "a photo of solid color fabric texture"
+ },
+ "solid#5": {
+  "cls": "solid",
+  "text": "a flat lay of solid color fabric"
+ },
+ "solid#6": {
+  "cls": "solid",
+  "text": "a close-up photo of plain dyed fabric"
+ },
+ "solid#7": {
+  "cls": "solid",
+  "text": "a photo of plain dyed fabric texture"
+ },
+ "solid#8": {
+  "cls": "solid",
+  "text": "a flat lay of plain dyed fabric"
+ },
+ "stripe#0": {
+  "cls": "stripe",
+  "text": "a close-up photo of striped fabric"
+ },
+ "stripe#1": {
+  "cls": "stripe",
+  "text": "a photo of striped fabric texture"
+ },
+ "stripe#2": {
+  "cls": "stripe",
+  "text": "a flat lay of striped fabric"
+ },
+ "stripe#3": {
+  "cls": "stripe",
+  "text": "a close-up photo of stripe fabric"
+ },
+ "stripe#4": {
+  "cls": "stripe",
+  "text": "a photo of stripe fabric texture"
+ },
+ "stripe#5": {
+  "cls": "stripe",
+  "text": "a flat lay of stripe fabric"
+ },
+ "stripe#6": {
+  "cls": "stripe",
+  "text": "a close-up photo of pinstripe fabric"
+ },
+ "stripe#7": {
+  "cls": "stripe",
+  "text": "a photo of pinstripe fabric texture"
+ },
+ "stripe#8": {
+  "cls": "stripe",
+  "text": "a flat lay of pinstripe fabric"
+ },
+ "plaid#0": {
+  "cls": "plaid",
+  "text": "a close-up photo of plaid fabric"
+ },
+ "plaid#1": {
+  "cls": "plaid",
+  "text": "a photo of plaid fabric texture"
+ },
+ "plaid#2": {
+  "cls": "plaid",
+  "text": "a flat lay of plaid fabric"
+ },
+ "plaid#3": {
+  "cls": "plaid",
+  "text": "a close-up photo of tartan fabric"
+ },
+ "plaid#4": {
+  "cls": "plaid",
+  "text": "a photo of tartan fabric texture"
+ },
+ "plaid#5": {
+  "cls": "plaid",
+  "text": "a flat lay of tartan fabric"
+ },
+ "plaid#6": {
+  "cls": "plaid",
+  "text": "a close-up photo of gingham fabric"
+ },
+ "plaid#7": {
+  "cls": "plaid",
+  "text": "a photo of gingham fabric texture"
+ },
+ "plaid#8": {
+  "cls": "plaid",
+  "text": "a flat lay of gingham fabric"
+ },
+ "plaid#9": {
+  "cls": "plaid",
+  "text": "a close-up photo of checkered fabric"
+ },
+ "plaid#10": {
+  "cls": "plaid",
+  "text": "a photo of checkered fabric texture"
+ },
+ "plaid#11": {
+  "cls": "plaid",
+  "text": "a flat lay of checkered fabric"
+ },
+ "dot#0": {
+  "cls": "dot",
+  "text": "a close-up photo of polka dot fabric"
+ },
+ "dot#1": {
+  "cls": "dot",
+  "text": "a photo of polka dot fabric texture"
+ },
+ "dot#2": {
+  "cls": "dot",
+  "text": "a flat lay of polka dot fabric"
+ },
+ "dot#3": {
+  "cls": "dot",
+  "text": "a close-up photo of dotted fabric"
+ },
+ "dot#4": {
+  "cls": "dot",
+  "text": "a photo of dotted fabric texture"
+ },
+ "dot#5": {
+  "cls": "dot",
+  "text": "a flat lay of dotted fabric"
+ },
+ "dot#6": {
+  "cls": "dot",
+  "text": "a close-up photo of spotted fabric"
+ },
+ "dot#7": {
+  "cls": "dot",
+  "text": "a photo of spotted fabric texture"
+ },
+ "dot#8": {
+  "cls": "dot",
+  "text": "a flat lay of spotted fabric"
+ },
+ "floral#0": {
+  "cls": "floral",
+  "text": "a close-up photo of floral fabric"
+ },
+ "floral#1": {
+  "cls": "floral",
+  "text": "a photo of floral fabric texture"
+ },
+ "floral#2": {
+  "cls": "floral",
+  "text": "a flat lay of floral fabric"
+ },
+ "floral#3": {
+  "cls": "floral",
+  "text": "a close-up photo of flower print fabric"
+ },
+ "floral#4": {
+  "cls": "floral",
+  "text": "a photo of flower print fabric texture"
+ },
+ "floral#5": {
+  "cls": "floral",
+  "text": "a flat lay of flower print fabric"
+ },
+ "floral#6": {
+  "cls": "floral",
+  "text": "a close-up photo of flowered fabric"
+ },
+ "floral#7": {
+  "cls": "floral",
+  "text": "a photo of flowered fabric texture"
+ },
+ "floral#8": {
+  "cls": "floral",
+  "text": "a flat lay of flowered fabric"
+ },
+ "geometric#0": {
+  "cls": "geometric",
+  "text": "a close-up photo of geometric fabric"
+ },
+ "geometric#1": {
+  "cls": "geometric",
+  "text": "a photo of geometric fabric texture"
+ },
+ "geometric#2": {
+  "cls": "geometric",
+  "text": "a flat lay of geometric fabric"
+ },
+ "geometric#3": {
+  "cls": "geometric",
+  "text": "a close-up photo of abstract geometric fabric"
+ },
+ "geometric#4": {
+  "cls": "geometric",
+  "text": "a photo of abstract geometric fabric texture"
+ },
+ "geometric#5": {
+  "cls": "geometric",
+  "text": "a flat lay of abstract geometric fabric"
+ },
+ "geometric#6": {
+  "cls": "geometric",
+  "text": "a close-up photo of chevron fabric"
+ },
+ "geometric#7": {
+  "cls": "geometric",
+  "text": "a photo of chevron fabric texture"
+ },
+ "geometric#8": {
+  "cls": "geometric",
+  "text": "a flat lay of chevron fabric"
+ },
+ "geometric#9": {
+  "cls": "geometric",
+  "text": "a close-up photo of zigzag fabric"
+ },
+ "geometric#10": {
+  "cls": "geometric",
+  "text": "a photo of zigzag fabric texture"
+ },
+ "geometric#11": {
+  "cls": "geometric",
+  "text": "a flat lay of zigzag fabric"
+ },
+ "print#0": {
+  "cls": "print",
+  "text": "a close-up photo of animal print fabric"
+ },
+ "print#1": {
+  "cls": "print",
+  "text": "a photo of animal print fabric texture"
+ },
+ "print#2": {
+  "cls": "print",
+  "text": "a flat lay of animal print fabric"
+ },
+ "print#3": {
+  "cls": "print",
+  "text": "a close-up photo of paisley fabric"
+ },
+ "print#4": {
+  "cls": "print",
+  "text": "a photo of paisley fabric texture"
+ },
+ "print#5": {
+  "cls": "print",
+  "text": "a flat lay of paisley fabric"
+ },
+ "print#6": {
+  "cls": "print",
+  "text": "a close-up photo of tie-dye fabric"
+ },
+ "print#7": {
+  "cls": "print",
+  "text": "a photo of tie-dye fabric texture"
+ },
+ "print#8": {
+  "cls": "print",
+  "text": "a flat lay of tie-dye fabric"
+ },
+ "print#9": {
+  "cls": "print",
+  "text": "a close-up photo of abstract print fabric"
+ },
+ "print#10": {
+  "cls": "print",
+  "text": "a photo of abstract print fabric texture"
+ },
+ "print#11": {
+  "cls": "print",
+  "text": "a flat lay of abstract print fabric"
+ },
+ "print#12": {
+  "cls": "print",
+  "text": "a close-up photo of novelty print fabric"
+ },
+ "print#13": {
+  "cls": "print",
+  "text": "a photo of novelty print fabric texture"
+ },
+ "print#14": {
+  "cls": "print",
+  "text": "a flat lay of novelty print fabric"
+ }
+}

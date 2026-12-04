@@ -1,0 +1,112 @@
+import SwiftUI
+import UIKit
+
+enum Theme {
+    /// 主色：陶土红，偏手工感
+    static let accent = Color(red: 0.76, green: 0.45, blue: 0.38)
+    /// 废弃损耗的提示色
+    static let scrapColor = Color(red: 0.85, green: 0.55, blue: 0.25)
+}
+
+extension Color {
+    /// 支持 "#RRGGBB" 或 "RRGGBB"
+    init(hex: String) {
+        var s = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.hasPrefix("#") { s.removeFirst() }
+        if s.count == 6, let v = UInt64(s, radix: 16) {
+            self.init(
+                red: Double((v >> 16) & 0xFF) / 255,
+                green: Double((v >> 8) & 0xFF) / 255,
+                blue: Double(v & 0xFF) / 255
+            )
+        } else {
+            self.init(red: 0.6, green: 0.6, blue: 0.6)
+        }
+    }
+
+    /// "#RRGGBB"
+    var hexString: String {
+        let ui = UIColor(self)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        ui.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return String(
+            format: "#%02X%02X%02X",
+            Int((r * 255).rounded()),
+            Int((g * 255).rounded()),
+            Int((b * 255).rounded())
+        )
+    }
+
+    /// 相对亮度 0~1，用来决定叠在颜色上的文字用黑还是白
+    var relativeBrightness: Double {
+        let ui = UIColor(self)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        ui.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return Double(0.299 * r + 0.587 * g + 0.114 * b)
+    }
+}
+
+enum Fmt {
+    private static let numberFormatter: NumberFormatter = {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.locale = Locale(identifier: "zh_CN")
+        f.minimumFractionDigits = 0
+        f.maximumFractionDigits = 2
+        return f
+    }()
+
+    private static let monthFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.setLocalizedDateFormatFromTemplate("yMMMM")
+        return f
+    }()
+
+    /// ¥12.5 —— 最多两位小数，去掉多余的 0
+    static func money(_ v: Double) -> String { "¥" + number(v) }
+
+    static func number(_ v: Double, maxDigits: Int = 2) -> String {
+        if v.isNaN || v.isInfinite { return "0" }
+        if maxDigits == 2 { return numberFormatter.string(from: NSNumber(value: v)) ?? "0" }
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.locale = Locale(identifier: "zh_CN")
+        f.minimumFractionDigits = 0
+        f.maximumFractionDigits = maxDigits
+        return f.string(from: NSNumber(value: v)) ?? "0"
+    }
+
+    /// 面积：不足 1 m² 用 cm²，达到 1 m² 用 m²
+    static func area(_ cm2: Double) -> String {
+        if cm2 >= 10_000 { return number(cm2 / 10_000) + " m²" }
+        return number(cm2, maxDigits: 0) + " cm²"
+    }
+
+    /// 每 cm² 成本换算成每 m² 展示
+    static func pricePerM2(_ pricePerCm2: Double) -> String {
+        money(pricePerCm2 * 10_000) + "/m²"
+    }
+
+    static func date(_ d: Date) -> String {
+        d.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(Locale(identifier: "zh_CN")))
+    }
+
+    static func dateTime(_ d: Date) -> String {
+        d.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Locale(identifier: "zh_CN")))
+    }
+
+    /// 制作时长：90 → "1 小时 30 分"，45 → "45 分钟"，3 小时 → "3 小时"；0 → nil（未记录）
+    static func duration(_ minutes: Int) -> String? {
+        guard minutes > 0 else { return nil }
+        let h = minutes / 60
+        let m = minutes % 60
+        if h > 0 && m > 0 { return "\(h) 小时 \(m) 分" }
+        if h > 0 { return "\(h) 小时" }
+        return "\(m) 分钟"
+    }
+
+    static func month(_ d: Date) -> String {
+        monthFormatter.string(from: d)
+    }
+}

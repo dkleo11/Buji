@@ -1,0 +1,458 @@
+import SwiftUI
+import SwiftData
+import PhotosUI
+import UIKit
+
+/// 新增 / 编辑布料（sheet 内 NavigationStack）。
+/// 选图 / 拍照后立刻后台识别颜色与花纹：花纹取 top-1 自动填入，top-3 以 chip 展示可一键改；颜色名 / 分类自动填入。用户仍可手改。
+struct FabricFormView: View {
+    /// nil = 新增
+    let fabric: Fabric?
+
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+
+    private enum Field { case name, colorName, notes }
+
+    @State private var name: String
+    @State private var notes: String
+    @State private var lengthCm: Double
+    @State private var widthCm: Double
+    @State private var price: Double
+    @State private var colorCategory: FabricColorCategory
+    @State private var pattern: FabricPattern
+    @State private var colorName: String
+    @State private var colorHex: String
+
+    /// 新选的照片（拍照 / 相册），保存时压成 JPEG 存库
+    @State private var pickedImage: UIImage?
+    /// 编辑时已有的照片；没换图就一直沿用
+    @State private var existingPhoto: Data?
+    @State private var existingThumb: UIImage?
+    @State private var photoItem: PhotosPickerItem?
+    @State private var showCamera = false
+
+    // 识别状态
+    @State private var isAnalyzing = false
+    @State private var detectedColor: ColorAnalysis?
+    @State private var detectedPattern: PatternRecognition?
+    /// 花纹模型不可用（退回系统分类器兜底）
+    @State private var patternUnavailable = false
+    /// 花纹 top-3 候选，chip 一键改
+    @State private var patternChips: [PatternCandidate] = []
+    /// 换图后让旧的分析结果作废
+    @State private var analysisToken = 0
+
+    @State private var showSizeAlert = false
+    @FocusState private var focusedField: Field?
+
+    init(fabric: Fabric?) {
+        self.fabric = fabric
+        _name = State(initialValue: fabric?.name ?? "")
+        _notes = State(initialValue: fabric?.notes ?? "")
+        _lengthCm = State(initialValue: fabric?.lengthCm ?? 0)
+        _widthCm = State(initialValue: fabric?.widthCm ?? 0)
+        _price = State(initialValue: fabric?.price ?? 0)
+        _colorCategory = State(initialValue: fabric?.colorCategoryValue ?? .gray)
+        _pattern = State(initialValue: fabric?.patternValue ?? .solid)
+        _colorName = State(initialValue: fabric?.colorName ?? "")
+        _colorHex = State(initialValue: fabric?.colorHex ?? "#9A9A9A")
+        _existingPhoto = State(initialValue: fabric?.photoData)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack {
+                        Text("名称")
+                        Spacer()
+                        TextField("留空则按颜色和花纹自动命名", text: $name)
+                            .multilineTextAlignment(.trailing)
+                            .focused($focusedField, equals: .name)
+                    }
+                }
+
+                Section {
+                    photoPreview
+                    photoButtons
+                } header: {
+                    Text("照片")
+                } footer: {
+                    if !CameraPicker.isCameraAvailable {
+                        Text("相机不可用，请从相册选择")
+                    }
+                }
+
+                Section("颜色与花纹") {
+                    detectionRow
+                    if !patternChips.isEmpty {
+                        patternChipsRow
+                    }
+                    if patternUnavailable {
+                        Text("花纹模型未加载，已用系统分类器粗略判断")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("颜色名")
+                        Spacer()
+                        Circle()
+                            .fill(Color(hex: colorHex))
+                            .frame(width: 16, height: 16)
+                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5))
+                        TextField("如：深蓝", text: $colorName)
+                            .multilineTextAlignment(.trailing)
+                            .frame(maxWidth: 160)
+                            .focused($focusedField, equals: .colorName)
+                    }
+                    Picker("颜色分类", selection: $colorCategory) {
+                        ForEach(FabricColorCategory.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    Picker("花纹", selection: $pattern) {
+                        ForEach(FabricPattern.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                }
+
+                Section("尺寸与价格") {
+                    LabeledContent("长度") { DecimalField(title: "", value: $lengthCm, unit: "cm") }
+                    LabeledContent("宽度") { DecimalField(title: "", value: $widthCm, unit: "cm") }
+                    LabeledContent("价格") { DecimalField(title: "", value: $price, unit: "¥") }
+                    if lengthCm > 0 && widthCm > 0 {
+                        let area = lengthCm * widthCm
+                        Text("面积 \(Fmt.number(area, maxDigits: 0)) cm² ≈ \(Fmt.pricePerM2(price / area))")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Section("备注") {
+                    TextField("买来的店铺、打算做什么……", text: $notes, axis: .vertical)
+                        .lineLimit(3...5)
+                        .focused($focusedField, equals: .notes)
+                }
+            }
+            .navigationTitle(fabric == nil ? "新增布料" : "编辑布料")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") { save() }
+                }
+            }
+            .alert("请填写布料的长度和宽度", isPresented: $showSizeAlert) {
+                Button("好", role: .cancel) {}
+            }
+            .sheet(isPresented: $showCamera) {
+                CameraPicker(
+                    onImage: { image in
+                        showCamera = false
+                        handlePicked(image)
+                    },
+                    onCancel: { showCamera = false }
+                )
+            }
+            .onChange(of: photoItem) { _, item in
+                guard let item else { return }
+                Task { @MainActor in
+                    defer { photoItem = nil }
+                    guard let data = try? await item.loadTransferable(type: Data.self),
+                          let image = UIImage(data: data) else { return }
+                    handlePicked(image)
+                }
+            }
+            .onAppear {
+                if existingThumb == nil, let data = existingPhoto {
+                    existingThumb = ImageStore.thumbnail(from: data, maxSide: 600)
+                }
+            }
+        }
+    }
+
+    // MARK: - 照片区
+
+    private var photoPreview: some View {
+        ZStack {
+            if let pickedImage {
+                Image(uiImage: pickedImage)
+                    .resizable()
+                    .scaledToFill()
+            } else if let existingThumb {
+                Image(uiImage: existingThumb)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color(uiColor: .secondarySystemFill))
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [6]))
+                    .foregroundStyle(.secondary)
+                VStack(spacing: 6) {
+                    Image(systemName: "camera")
+                        .font(.title2)
+                    Text("拍一张或从相册选一张")
+                        .font(.footnote)
+                }
+                .foregroundStyle(.secondary)
+            }
+            if isAnalyzing {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(.black.opacity(0.35))
+                VStack(spacing: 8) {
+                    ProgressView()
+                        .tint(.white)
+                    Text("正在识别颜色与花纹…")
+                        .font(.footnote)
+                        .foregroundStyle(.white)
+                }
+            }
+        }
+        .frame(height: 220)
+        .frame(maxWidth: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var photoButtons: some View {
+        HStack {
+            Button {
+                showCamera = true
+            } label: {
+                Label("拍照", systemImage: "camera")
+            }
+            .disabled(!CameraPicker.isCameraAvailable)
+
+            Spacer()
+
+            PhotosPicker(selection: $photoItem, matching: .images) {
+                Label("从相册选择", systemImage: "photo.on.rectangle")
+            }
+        }
+        .buttonStyle(.borderless)
+    }
+
+    /// 统一成正向、长边 ≤ 1200 的图（相机照片常带旋转方向）
+    private static func normalized(_ image: UIImage) -> UIImage {
+        let img = ImageStore.downscaled(image, maxSide: 1200)
+        guard img.imageOrientation != .up else { return img }
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let size = img.size
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            img.draw(in: CGRect(origin: .zero, size: size))
+        }
+    }
+
+    /// 选图后：后台跑颜色 + 花纹识别，结果回主线程填表（token 防止换图后旧结果覆盖）
+    private func handlePicked(_ raw: UIImage) {
+        let image = Self.normalized(raw)
+        guard let cg = image.cgImage else { return }
+        pickedImage = image
+        detectedColor = nil
+        detectedPattern = nil
+        patternChips = []
+        patternUnavailable = false
+        isAnalyzing = true
+        analysisToken += 1
+        let token = analysisToken
+
+        Task { @MainActor in
+            let result = await Task.detached(priority: .userInitiated) {
+                FabricAutoRecognizer.analyze(cg)
+            }.value
+            guard token == analysisToken else { return }
+
+            isAnalyzing = false
+            detectedColor = result.color
+            detectedPattern = result.pattern
+            patternChips = result.pattern?.top3 ?? []
+            patternUnavailable = result.patternUnavailable
+            if let color = result.color {
+                colorCategory = color.category
+                colorName = color.colorName
+                colorHex = color.hex
+            }
+            if let suggested = result.suggestedPattern {
+                pattern = suggested
+            }
+        }
+    }
+
+    // MARK: - 颜色与花纹区
+
+    private var detectionRow: some View {
+        HStack(spacing: 8) {
+            Text("识别结果")
+            Spacer()
+            if isAnalyzing {
+                ProgressView()
+                Text("正在识别…")
+                    .foregroundStyle(.secondary)
+            } else if detectedColor != nil || detectedPattern != nil {
+                if let color = detectedColor {
+                    Circle()
+                        .fill(Color(hex: color.hex))
+                        .frame(width: 14, height: 14)
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5))
+                    Text(color.secondary.map { "\(color.colorName) · \($0.name)" } ?? color.colorName)
+                        .foregroundStyle(.secondary)
+                }
+                if let pattern = detectedPattern, let top = pattern.top {
+                    Text("· \(top.pattern.rawValue)")
+                        .foregroundStyle(.secondary)
+                } else if resultFallbackPattern != nil {
+                    Text("· \(resultFallbackPattern!.rawValue)")
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Text("选张照片自动识别")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var resultFallbackPattern: FabricPattern? {
+        patternUnavailable ? pattern : nil
+    }
+
+    /// 花纹 top-3：点一下就换。标签在左，chip 自动换行，不会被截断；
+    /// 不显示百分比——校准器的 softmax 很尖（常是 100/0/0），标出来反而误导，top-1 高亮即为首选
+    private var patternChipsRow: some View {
+        LabeledContent("可能是") {
+            WrapLayout(spacing: 8) {
+                ForEach(patternChips) { candidate in
+                    patternChip(candidate)
+                }
+            }
+        }
+    }
+
+    private func patternChip(_ candidate: PatternCandidate) -> some View {
+        let selected = candidate.pattern == pattern
+        return Button {
+            pattern = candidate.pattern
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: candidate.pattern.symbol)
+                    .font(.caption)
+                Text(candidate.pattern.rawValue)
+                // 校准器 softmax 偏尖，<1% 的别写成 0%
+                Text(candidate.probability < 0.01 ? "<1%" : "\(Int((candidate.probability * 100).rounded()))%")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                Capsule().fill(selected ? Theme.accent.opacity(0.18) : Color(uiColor: .secondarySystemFill))
+            )
+            .overlay(
+                Capsule().strokeBorder(selected ? Theme.accent : .clear, lineWidth: 1)
+            )
+            .foregroundStyle(selected ? Theme.accent : .primary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("花纹 \(candidate.pattern.rawValue)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    // MARK: - 保存
+
+    private func save() {
+        // 先收起键盘让输入法提交未确认的字，再在下一拍读 @State
+        focusedField = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            guard lengthCm > 0, widthCm > 0 else {
+                showSizeAlert = true
+                return
+            }
+
+            let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmedColor = colorName.trimmingCharacters(in: .whitespacesAndNewlines)
+            let finalColorName = trimmedColor.isEmpty ? "灰" : trimmedColor
+            // 「其他」花纹不拼进名字（「灰色其他」读着别扭），其余如「深蓝条纹」
+            let finalName = trimmedName.isEmpty
+                ? (pattern == .other ? finalColorName : finalColorName + pattern.rawValue)
+                : trimmedName
+            let finalHex = (colorHex.count == 7 && colorHex.hasPrefix("#")) ? colorHex : "#9A9A9A"
+            let finalPrice = max(0, price)
+            let photo = pickedImage.flatMap { ImageStore.jpegData(from: $0) } ?? existingPhoto
+
+            if let fabric {
+                // 改尺寸时保持「已用面积」不变，剩余面积跟着新尺寸走
+                let usedBefore = fabric.usedAreaCm2
+                fabric.name = finalName
+                fabric.photoData = photo
+                fabric.colorHex = finalHex
+                fabric.colorName = finalColorName
+                fabric.colorCategoryValue = colorCategory
+                fabric.patternValue = pattern
+                fabric.price = finalPrice
+                fabric.lengthCm = lengthCm
+                fabric.widthCm = widthCm
+                fabric.remainingAreaCm2 = max(0, fabric.originalAreaCm2 - usedBefore)
+                fabric.notes = notes
+            } else {
+                context.insert(
+                    Fabric(
+                        name: finalName,
+                        photoData: photo,
+                        colorHex: finalHex,
+                        colorName: finalColorName,
+                        colorCategory: colorCategory,
+                        pattern: pattern,
+                        price: finalPrice,
+                        lengthCm: lengthCm,
+                        widthCm: widthCm,
+                        notes: notes
+                    )
+                )
+            }
+
+            try? context.save()
+            dismiss()
+        }
+    }
+}
+
+/// 简单换行布局：子视图从左到右排，放不下就换行（iOS 16+ Layout 协议）
+private struct WrapLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width, subviews: subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, origin) in arrange(width: bounds.width, subviews: subviews).origins {
+            view.place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y), anchor: .topLeading, proposal: .unspecified)
+        }
+    }
+
+    /// 返回每个子视图左上角的位置与整体尺寸；width 为 nil 时不换行
+    /// （元素类型用 LayoutSubviews.Element，iOS 17 可用；Layout.Subview 别名是 iOS 18 才有）
+    private func arrange(width: CGFloat?, subviews: Subviews) -> (origins: [(LayoutSubviews.Element, CGPoint)], size: CGSize) {
+        var origins: [(LayoutSubviews.Element, CGPoint)] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var maxX: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if let width, x > 0, x + size.width > width {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            origins.append((view, CGPoint(x: x, y: y)))
+            x += size.width + spacing
+            maxX = max(maxX, x - spacing)
+            rowHeight = max(rowHeight, size.height)
+        }
+        return (origins, CGSize(width: width ?? maxX, height: subviews.isEmpty ? 0 : y + rowHeight))
+    }
+}

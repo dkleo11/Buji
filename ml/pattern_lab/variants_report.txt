@@ -1,0 +1,6 @@
+url (Vision reads file)                 top-1  81.0%   top-3  98.0%   (n=342)   avg   10.3 ms/img
+cgImage 1200px, pre-scale none          top-1  80.4%   top-3  97.7%   (n=342)   avg    8.6 ms/img
+cgImage 1200px, pre-scale 384           top-1  80.4%   top-3  97.7%   (n=342)   avg    9.1 ms/img
+cgImage 1200px, pre-scale 512           top-1  79.5%   top-3  98.0%   (n=342)   avg    9.1 ms/img
+cgImage 1200px, pre-scale 768           top-1  80.4%   top-3  97.7%   (n=342)   avg    7.9 ms/img
+cgImage 1200px, pre-scale 1024          top-1  80.4%   top-3  97.7%   (n=342)   avg    7.9 ms/img

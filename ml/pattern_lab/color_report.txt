@@ -1,0 +1,346 @@
+file	hex	name	category	secondary	mask	fg%	ms
+solid/ds2_08e32e1323.jpg	#B0B0B1	浅灰	灰	-	center	0	47
+solid/ds2_1235350b5d.jpg	#D7240C	红	红	-	center	0	34
+solid/ds2_30fb757f2c.jpg	#6588B2	灰蓝	蓝	-	center	0	43
+solid/ds2_338d9617cc.jpg	#DC7F27	橙	橙	-	center	0	43
+solid/ds2_3e813abe32.jpg	#355B31	墨绿	绿	-	center	0	44
+solid/ds2_471899c302.jpg	#A68C62	驼	棕	-	center	0	39
+solid/ds2_4842f16927.jpg	#CD9276	驼	棕	-	center	0	45
+solid/ds2_4a6d30ea82.jpg	#949495	灰	灰	深灰 #43434A 49%	center	0	42
+solid/ds2_4b13b0b2f6.jpg	#6081B8	蓝	蓝	-	center	0	47
+solid/ds2_4f7f79cd99.jpg	#F0F0F0	米白	白	-	center	0	30
+solid/ds2_50a998c40f.jpg	#DBBC2E	芥末	黄	芥末 #B2973A 36%	center	0	44
+solid/ds2_59d9c5188d.jpg	#C2C1C3	浅灰	灰	-	mask	80	86
+solid/ds2_64e8d917b1.jpg	#8A9AAE	雾霾蓝	蓝	藏青 #394C6D 45%	center	0	48
+solid/ds2_73b59e117a.jpg	#D4EBE0	米白	白	薄荷 #97DECB 20%	center	0	45
+solid/ds2_7fc9ad6bcc.jpg	#B9B8B6	浅灰	灰	-	center	0	45
+solid/ds2_8b66ca8959.jpg	#BA9367	驼	棕	-	center	0	39
+solid/ds2_a01a4c635c.jpg	#6D6669	深灰	灰	-	center	0	46
+solid/ds2_a32ea8ccbd.jpg	#9B9B9B	灰	灰	深灰 #363638 48%	center	0	43
+solid/ds2_b4b3f3c807.jpg	#A1989D	灰	灰	-	center	0	46
+solid/ds2_b62d961cab.jpg	#8F1419	砖红	红	-	center	0	46
+solid/ds2_bf884fc831.jpg	#4E4E4C	深灰	灰	-	center	0	33
+solid/ds2_c5809c34b9.jpg	#D0A637	芥末	黄	-	center	0	45
+solid/ds2_c7633a3d5c.jpg	#AC8258	驼	棕	-	center	0	38
+solid/ds2_c9aaeb5586.jpg	#EF752A	橙	橙	-	center	0	47
+solid/ds2_cf546ac6b6.jpg	#677A92	灰蓝	蓝	-	center	0	46
+solid/ds2_d01ff9fed8.jpg	#768393	灰蓝	蓝	-	center	0	45
+solid/ds2_d7d62d28fb.jpg	#A5A792	灰绿	绿	-	center	0	45
+solid/ds2_daaa65c7f0.jpg	#AFAC98	灰绿	绿	-	center	0	42
+solid/ds2_dd3e9c7ccc.jpg	#6E4785	深紫	紫	-	center	0	47
+solid/ds2_df563ab14e.jpg	#D4B585	杏	黄	-	center	0	39
+solid/ds2_e013247595.jpg	#7EAAB6	雾霾蓝	蓝	-	center	0	43
+solid/ds2_e1ee277676.jpg	#ADA183	灰绿	绿	-	center	0	48
+solid/ds2_e801acd39c.jpg	#5D718B	灰蓝	蓝	-	center	0	43
+solid/ds2_ea9f5768ce.jpg	#434A58	深灰	灰	-	center	0	68
+stripe/ds2_0e21fbfc8f.jpg	#D7D9D5	浅灰	灰	-	center	0	43
+stripe/ds2_1f0dd8a9a5.jpg	#20636C	深青	蓝	-	center	0	44
+stripe/ds2_363bae1908.jpg	#CFCED3	浅灰	灰	黑 #2C2C35 43%	center	0	51
+stripe/ds2_3832b4bf84.jpg	#8985A6	灰紫	紫	-	center	0	29
+stripe/ds2_3a23a1981e.jpg	#906926	棕	棕	鹅黄 #D9BD63 28%	center	0	40
+stripe/ds2_43a791116e.jpg	#755948	咖啡	棕	-	center	0	29
+stripe/ds2_4ec81310c2.jpg	#242325	黑	黑	灰 #7D7C7A 44%	center	0	44
+stripe/ds2_5e92c525dd.jpg	#123152	藏青	蓝	蓝 #194D89 43%	center	0	46
+stripe/ds2_74aba35def.jpg	#C1C1C1	浅灰	灰	黑 #040404 32%	center	0	27
+stripe/ds2_8960aca135.jpg	#E5A149	姜黄	黄	-	center	0	40
+stripe/ds2_976ee68b58.jpg	#2E2A2E	黑	黑	灰 #807E7E 42%	center	0	43
+stripe/ds2_ae18683ee4.jpg	#B2B2B2	浅灰	灰	深灰 #4F4F4F 44%	center	0	28
+stripe/ds2_bf9e3c6601.jpg	#BD4588	玫红	红	深紫 #3E072E 26%	center	0	29
+stripe/ds2_e04025cad4.jpg	#236C5F	墨绿	绿	-	center	0	48
+stripe/ds2_e15ce49836.jpg	#8E7B49	驼	棕	豆沙 #915F4C 35%	mask	81	56
+stripe/ds2_ef80be37bb.jpg	#565B67	深灰	灰	浅灰 #B4B5B7 47%	center	0	43
+stripe/ds3_1113d9ab18.jpg	#856A2D	棕	棕	咖啡 #5B381D 25%	center	0	40
+stripe/ds3_21d5a92610.jpg	#B1B1B1	浅灰	灰	-	center	0	29
+stripe/ds3_2db73a0b06.jpg	#E2BD87	杏	黄	棕 #8D6C47 26%	center	0	46
+stripe/ds3_30571b9deb.jpg	#644A35	咖啡	棕	薄荷 #58BB9F 34%	mask	80	54
+stripe/ds3_3a23a1981e.jpg	#906926	棕	棕	鹅黄 #D9BD63 28%	center	0	42
+stripe/ds3_3c823f8b71.jpg	#C9C35F	鹅黄	黄	藏青 #26396C 34%	center	0	46
+stripe/ds3_415f1a296f.jpg	#CCD6E0	浅灰	灰	-	center	0	50
+stripe/ds3_5e92c525dd.jpg	#123152	藏青	蓝	蓝 #194D89 43%	center	0	47
+stripe/ds3_77b6eb84c0.jpg	#191616	黑	黑	燕麦 #CCB49F 29%	mask	36	43
+stripe/ds3_842b49ae7a.jpg	#D1D1D1	浅灰	灰	-	center	0	29
+stripe/ds3_854ce49e65.jpg	#757575	灰	灰	-	center	0	33
+stripe/ds3_865abe425b.jpg	#637267	灰	灰	焦糖 #B76226 46%	mask	82	60
+stripe/ds3_8c04df3bac.jpg	#663C27	咖啡	棕	砖红 #B53D17 31%	center	0	45
+stripe/ds3_91356dc126.jpg	#2A2421	黑	黑	驼 #958760 20%	center	0	50
+stripe/ds3_ce15e8ded9.jpg	#2D2B2A	黑	黑	白 #F8F8F5 20%	center	0	40
+stripe/ds3_d728453472.jpg	#BEBFBF	浅灰	灰	-	center	0	40
+stripe/ds3_dc905d8383.jpg	#62583E	军绿	绿	-	mask	93	58
+stripe/ds3_e15ce49836.jpg	#8E7B49	驼	棕	豆沙 #915F4C 35%	mask	81	55
+plaid/ds2_051f91403b.jpg	#5C5D51	深灰	灰	-	mask	89	61
+plaid/ds2_0b3989a7af.jpg	#271A15	黑	黑	酒红 #5F1D14 29%	center	0	45
+plaid/ds2_110aa32127.jpg	#E4E0CA	米白	白	灰 #748585 30%	mask	95	66
+plaid/ds2_136d30d665.jpg	#DC6C67	砖红	红	红 #D63937 25%	center	0	42
+plaid/ds2_185ded6261.jpg	#0D3542	深青	蓝	湖蓝 #35AAC9 25%	center	0	32
+plaid/ds2_1f357c112e.jpg	#030303	黑	黑	白 #FCFCFC 45%	center	0	28
+plaid/ds2_208fe8594d.jpg	#CCC9C5	浅灰	灰	深灰 #3B3630 46%	center	0	40
+plaid/ds2_234f7234eb.jpg	#841715	酒红	红	红 #D62611 28%	mask	24	45
+plaid/ds2_24053ad592.jpg	#B6BDBD	浅灰	灰	-	mask	61	53
+plaid/ds2_252ba032b0.jpg	#AFAFA1	浅灰	灰	深灰 #3F505C 44%	center	0	51
+plaid/ds2_282726e178.jpg	#855C61	豆沙	红	灰 #A49E9C 28%	mask	94	61
+plaid/ds2_288107bdcf.jpg	#6F0305	酒红	红	黑 #130202 26%	mask	90	53
+plaid/ds2_2d30eb804e.jpg	#CD3930	红	红	酒红 #8F3147 25%	center	0	51
+plaid/ds2_3522dbe6e2.jpg	#3D2E29	深棕	棕	驼 #C69B85 37%	center	0	44
+plaid/ds2_371cfe849b.jpg	#AAB6A7	灰绿	绿	军绿 #474F32 36%	center	0	63
+plaid/ds2_40fccc3ba6.jpg	#CEAD6A	卡其	棕	芥末 #C9A63E 24%	center	0	49
+plaid/ds2_4f99a367a7.jpg	#454C66	深青	蓝	灰 #979AA3 28%	mask	97	64
+plaid/ds2_54205e91e4.jpg	#526746	军绿	绿	-	center	0	41
+plaid/ds2_5f8d9fed81.jpg	#656565	深灰	灰	-	center	0	38
+plaid/ds2_5f938381ba.jpg	#98B6BA	雾霾蓝	蓝	-	mask	89	57
+plaid/ds2_606167b6fa.jpg	#B4B4BC	浅灰	灰	-	center	0	50
+plaid/ds2_64a2b36187.jpg	#E46B91	桃粉	粉	橙 #F3702A 25%	center	0	43
+plaid/ds2_797294590c.jpg	#CCC1B0	燕麦	白	藕粉 #C8878C 25%	mask	72	53
+plaid/ds2_8e4f2be5d3.jpg	#88140D	砖红	红	酒红 #59150F 24%	center	0	50
+plaid/ds2_91c2470028.jpg	#241F1D	黑	黑	燕麦 #DCD1BA 24%	mask	89	57
+plaid/ds2_98fe2541df.jpg	#C1C8D0	浅灰	灰	-	center	0	47
+plaid/ds2_af3fd02786.jpg	#E8DFDE	米白	白	红 #DA0707 38%	center	0	43
+plaid/ds2_b1a455a830.jpg	#BBA98D	燕麦	白	深灰 #475253 49%	mask	72	39
+plaid/ds2_b47c78c770.jpg	#262D2B	黑	黑	-	center	0	47
+plaid/ds2_badb3d912d.jpg	#B14860	豆沙	红	红 #D04A44 27%	mask	87	56
+plaid/ds2_c1bbfcda8c.jpg	#324C48	深灰	灰	-	center	0	53
+plaid/ds2_c37093acd7.jpg	#EB535C	红	红	红 #F10D0F 28%	center	0	51
+plaid/ds2_c587b5f868.jpg	#393632	深灰	灰	军绿 #446645 26%	center	0	59
+plaid/ds2_c90e01684b.jpg	#D9747B	桃粉	粉	藕粉 #DBAEB6 39%	center	0	43
+plaid/ds2_cbbd8283fd.jpg	#715241	咖啡	棕	砖红 #C76346 44%	mask	74	58
+plaid/ds2_e045ac9351.jpg	#893C38	酒红	红	红 #DF3636 27%	center	0	42
+plaid/ds2_e90cac6eda.jpg	#433730	深灰	灰	驼 #BC9D89 42%	center	0	43
+plaid/ds2_ea87c90b46.jpg	#8E8C8D	灰	灰	-	mask	36	44
+plaid/ds2_f17e4aa949.jpg	#2D373C	深灰	灰	-	center	0	43
+plaid/ds2_f33398bc4d.jpg	#2C436A	藏青	蓝	青 #4BA6AA 33%	mask	59	52
+plaid/ds3_067e0d3de8.jpg	#AFAAA2	浅灰	灰	深灰 #504737 20%	center	0	43
+plaid/ds3_288107bdcf.jpg	#6F0305	酒红	红	黑 #130202 26%	mask	90	48
+plaid/ds3_334c2f55c1.jpg	#414256	深青	蓝	豆沙 #C65162 29%	mask	87	55
+plaid/ds3_3440be8fdc.jpg	#BCBCC1	浅灰	灰	-	mask	36	47
+plaid/ds3_44906100ee.jpg	#914344	豆沙	红	灰 #B0A5A8 21%	center	0	49
+plaid/ds3_5af8cd28ae.jpg	#C2A286	驼	棕	棕 #784B1D 29%	mask	76	54
+plaid/ds3_6ec88c79cb.jpg	#544C47	深灰	灰	灰 #AAA29B 49%	mask	22	42
+plaid/ds3_70a9024c5b.jpg	#CEC7B6	燕麦	白	-	mask	34	45
+plaid/ds3_7c365bf72e.jpg	#B289A3	灰紫	紫	浅灰 #CFCDCB 31%	center	0	42
+plaid/ds3_8537a0af99.jpg	#6A6772	灰蓝	蓝	浅灰 #D3CACD 21%	mask	67	56
+plaid/ds3_8dfd9889e3.jpg	#B4977E	驼	棕	深灰 #5A4B4F 36%	center	0	43
+plaid/ds3_8e4f2be5d3.jpg	#88140D	砖红	红	酒红 #59150F 24%	center	0	48
+plaid/ds3_a67e121952.jpg	#7E8581	灰	灰	-	center	0	49
+plaid/ds3_b1d6b77384.jpg	#F1605B	红	红	酒红 #984147 29%	center	0	43
+plaid/ds3_c1bbfcda8c.jpg	#324C48	深灰	灰	-	center	0	51
+plaid/ds3_c587b5f868.jpg	#393632	深灰	灰	军绿 #446645 26%	center	0	56
+plaid/ds3_e045ac9351.jpg	#893C38	酒红	红	红 #DF3636 27%	center	0	42
+plaid/ds3_faa1fff260.jpg	#C3A286	驼	棕	深灰 #56474F 36%	center	0	45
+dot/ds2_01b4731477.jpg	#C49F3A	芥末	黄	酒红 #8F3A2D 23%	mask	69	57
+dot/ds2_12ae7d1147.jpg	#6B7862	灰绿	绿	浅灰 #D4CED1 26%	center	0	40
+dot/ds2_17b022d971.jpg	#F7EAF1	米白	白	-	center	0	29
+dot/ds2_1841d8f468.jpg	#AAA196	灰	灰	-	center	0	43
+dot/ds2_235d294581.jpg	#D986AE	粉	粉	雾霾蓝 #99B3D2 30%	center	0	46
+dot/ds2_35ef23eab7.jpg	#553426	深棕	棕	-	center	0	44
+dot/ds2_3999db2a55.jpg	#3E4077	藏青	蓝	-	center	0	41
+dot/ds2_4b26f8aff2.jpg	#B6252E	红	红	-	center	0	48
+dot/ds2_5391e44360.jpg	#D1646B	豆沙	红	鹅黄 #EFE192 31%	mask	63	48
+dot/ds2_68ac2cb4b3.jpg	#DAAB7C	驼	棕	米白 #FCEEDE 28%	mask	80	55
+dot/ds2_7fb85562e6.jpg	#1B1C1A	黑	黑	-	center	0	44
+dot/ds2_8500166a65.jpg	#E7E4E7	米白	白	-	mask	41	46
+dot/ds2_8c32438031.jpg	#DD7F64	焦糖	棕	浅灰 #B7C7D4 39%	center	0	39
+dot/ds2_976a70dcde.jpg	#DD4957	红	红	卡其 #C29F53 25%	mask	44	48
+dot/ds2_a1dd8370d2.jpg	#4C4B42	深灰	灰	-	center	0	41
+dot/ds2_aefe02be44.jpg	#ABC4E7	浅蓝	蓝	-	center	0	38
+dot/ds2_bc2cc92175.jpg	#5A5856	深灰	灰	-	center	0	39
+dot/ds2_e1a347d90e.jpg	#AC9E6C	卡其	棕	-	center	0	40
+dot/ds2_e9c61ba33d.jpg	#A28E7E	灰绿	绿	-	center	0	46
+dot/ds3_00fd32985a.jpg	#F39706	姜黄	黄	-	center	0	43
+dot/ds3_01b4731477.jpg	#C49F3A	芥末	黄	酒红 #8F3A2D 23%	mask	69	56
+dot/ds3_0918163d4f.jpg	#AC9EA2	灰	灰	深灰 #4F404A 20%	center	0	61
+dot/ds3_1235ce4ff0.jpg	#C2D1C8	浅灰	灰	-	center	0	42
+dot/ds3_17b022d971.jpg	#F7EAF1	米白	白	-	center	0	29
+dot/ds3_1c0cb1dd91.jpg	#EDEDED	米白	白	-	center	0	34
+dot/ds3_3426b226a7.jpg	#EAA379	驼	棕	-	center	0	42
+dot/ds3_540ee24ee8.jpg	#FFFFFF	白	白	-	center	0	36
+dot/ds3_6ba86fd103.jpg	#C68291	藕粉	粉	浅灰 #BCB9B7 24%	mask	47	45
+dot/ds3_6e8b64208f.jpg	#05C6FB	湖蓝	蓝	湖蓝 #22E0FC 29%	center	0	45
+dot/ds3_7daa2536b3.jpg	#ECF3F3	白	白	卡其 #998E5D 30%	center	0	38
+dot/ds3_89c96f0388.jpg	#283875	藏青	蓝	-	center	0	44
+dot/ds3_925290b4eb.jpg	#DCD5CF	浅灰	灰	湖蓝 #38ACC1 36%	center	0	45
+dot/ds3_a1bedd7e53.jpg	#DBCB05	黄	黄	-	center	0	44
+dot/ds3_a1dd8370d2.jpg	#4C4B42	深灰	灰	-	center	0	42
+dot/ds3_a9b32b7f39.jpg	#C1BFBF	浅灰	灰	-	center	0	45
+dot/ds3_aa251e3d37.jpg	#BEA4A4	藕粉	粉	-	center	0	42
+dot/ds3_ab34819383.jpg	#AFB2AC	浅灰	灰	-	center	0	50
+dot/ds3_aefe02be44.jpg	#ABC4E7	浅蓝	蓝	-	center	0	39
+dot/ds3_b349968f53.jpg	#B1C283	浅绿	绿	灰绿 #79A07B 21%	center	0	40
+dot/ds3_bc8e062267.jpg	#AC0305	红	红	-	center	0	44
+dot/ds3_daf8dd7da6.jpg	#BF1D1E	红	红	酒红 #720B16 33%	center	0	46
+dot/ds3_e1a347d90e.jpg	#AC9E6C	卡其	棕	-	center	0	41
+dot/ds3_e2be9b8780.jpg	#CAD7CF	浅灰	灰	-	center	0	39
+dot/ds3_f26b2e6ed0.jpg	#FA7E49	橙	橙	橙 #FA6032 22%	center	0	44
+dot/ds3_f36a916595.jpg	#C8CFCD	浅灰	灰	红 #A01629 33%	center	0	43
+floral/ds2_00e6a9c637.jpg	#828A77	灰绿	绿	-	mask	37	43
+floral/ds2_01257f8d5d.jpg	#CEA2A6	藕粉	粉	豆沙 #AC617A 32%	mask	25	43
+floral/ds2_0fa724f6d3.jpg	#BBB7BD	浅灰	灰	紫 #894779 22%	center	0	52
+floral/ds2_149d1cf166.jpg	#C74F52	砖红	红	燕麦 #C1C291 31%	center	0	42
+floral/ds2_17cc5795cd.jpg	#4AE7E5	薄荷	绿	-	center	0	46
+floral/ds2_181e4bec1d.jpg	#DCE2DB	米白	白	驼 #B08551 23%	mask	61	53
+floral/ds2_1bef2951f8.jpg	#DFB0B0	藕粉	粉	豆沙 #C45D79 31%	mask	47	50
+floral/ds2_1fb7ad3055.jpg	#5C5B5A	深灰	灰	-	center	0	39
+floral/ds2_3807e2dbcd.jpg	#92A048	牛油果	绿	-	mask	34	45
+floral/ds2_3f82cdf4cd.jpg	#6275A2	灰紫	紫	雾霾蓝 #95B1BB 25%	mask	64	49
+floral/ds2_4e8cfbea1e.jpg	#DF4833	红	红	灰绿 #ADB7A4 28%	center	0	48
+floral/ds2_62171ad875.jpg	#B66829	焦糖	棕	卡其 #C09E65 33%	mask	22	40
+floral/ds2_65bde5abf6.jpg	#999A99	灰	灰	豆沙 #A54A72 20%	center	0	45
+floral/ds2_69511feacb.jpg	#BDBCC5	浅灰	灰	深灰 #625958 25%	mask	46	51
+floral/ds2_81c9f56c56.jpg	#1C1011	黑	黑	红 #B80E0C 26%	mask	91	60
+floral/ds2_9fb0046b51.jpg	#29372C	深灰	灰	浅灰 #E2D0CC 24%	mask	72	49
+floral/ds2_c204950303.jpg	#D7D7B7	燕麦	白	鹅黄 #CAC053 23%	center	0	48
+floral/ds2_c58f7a0c7f.jpg	#424B65	深青	蓝	白 #FBFDF9 24%	center	0	44
+floral/ds2_d3fcfe7970.jpg	#D89B0B	姜黄	黄	棕 #655303 34%	center	0	43
+floral/ds2_ece71cabc9.jpg	#C5BEB4	浅灰	灰	-	mask	61	49
+floral/ds2_f9c9df4f42.jpg	#B0A59C	灰	灰	豆沙 #92514E 27%	mask	98	65
+floral/ds2_faf668d600.jpg	#77716C	灰	灰	-	mask	67	55
+floral/ds3_0cc5abaac7.jpg	#333125	黑	黑	浅灰 #A9B6B0 28%	mask	84	61
+floral/ds3_1454c2afd7.jpg	#A4A990	灰绿	绿	灰绿 #688470 23%	center	0	46
+floral/ds3_20d9a53b87.jpg	#7F7B61	灰绿	绿	黑 #2B282C 44%	mask	61	51
+floral/ds3_23e273f1cf.jpg	#B4A19A	灰	灰	豆沙 #B0796B 20%	mask	88	55
+floral/ds3_3db6bbab57.jpg	#C6AF71	卡其	棕	-	center	0	49
+floral/ds3_51c9e0ece8.jpg	#CE912A	姜黄	黄	杏 #E1BE9B 23%	mask	82	61
+floral/ds3_7aca23ef6b.jpg	#FCF4F4	白	白	藕粉 #F1BCC0 28%	center	0	47
+floral/ds3_7d1d065bc7.jpg	#1B3C60	藏青	蓝	豆沙 #735650 32%	mask	39	45
+floral/ds3_9b5a772872.jpg	#C0A66F	卡其	棕	-	center	0	47
+floral/ds3_a411730077.jpg	#4580A0	灰蓝	蓝	灰绿 #A8A89B 30%	mask	55	49
+floral/ds3_c1a0986cb9.jpg	#938D85	灰	灰	-	center	0	40
+floral/ds3_c7a2dbcf2a.jpg	#556B4D	军绿	绿	燕麦 #C1C3A2 34%	center	0	57
+floral/ds3_d14ca8c72d.jpg	#D9C3AD	燕麦	白	豆沙 #AF4862 24%	center	0	42
+floral/ds3_d3fcfe7970.jpg	#D89B0B	姜黄	黄	棕 #655303 34%	center	0	44
+floral/ds3_d787a16886.jpg	#A2988C	灰	灰	深棕 #5B322C 22%	mask	67	53
+floral/ds3_e1c78b7ada.jpg	#D8CCC2	浅灰	灰	-	mask	100	71
+floral/ds3_ee3cbde0f9.jpg	#C4B492	燕麦	白	-	mask	68	50
+floral/ds3_f245a0c136.jpg	#367586	灰蓝	蓝	-	center	0	42
+geometric/ds2_26f246a5d4.jpg	#AC9C6F	卡其	棕	-	center	0	43
+geometric/ds2_271751aa8c.jpg	#D3D4D6	浅灰	灰	黑 #2D2B32 47%	mask	97	60
+geometric/ds2_311b82df4c.jpg	#877F79	灰	灰	灰蓝 #5C6686 28%	center	0	47
+geometric/ds2_36b5725eb7.jpg	#5C5D62	深灰	灰	-	center	0	39
+geometric/ds2_3a4e931e91.jpg	#226C97	灰蓝	蓝	驼 #C9AD86 41%	center	0	39
+geometric/ds2_468b8b7d82.jpg	#D8D5B3	燕麦	白	深棕 #3A2221 22%	mask	90	62
+geometric/ds2_54205e91e4.jpg	#526746	军绿	绿	-	center	0	42
+geometric/ds2_60fdd71e2b.jpg	#443E3D	深灰	灰	浅灰 #BFB8AA 26%	mask	75	61
+geometric/ds2_6dd5562d0c.jpg	#E04B6A	玫红	红	白 #FEFCFB 21%	mask	66	56
+geometric/ds2_7a3b0d9c8d.jpg	#7E5531	棕	棕	杏 #E7C09D 42%	mask	71	56
+geometric/ds2_7ad222d8fe.jpg	#343032	黑	黑	-	center	0	42
+geometric/ds2_7eaa3bdd9c.jpg	#84827B	灰	灰	-	mask	75	60
+geometric/ds2_93fae11de9.jpg	#D6C94B	鹅黄	黄	青 #2D9C97 26%	center	0	46
+geometric/ds2_a68f311cc0.jpg	#3E3C3E	深灰	灰	-	center	0	39
+geometric/ds2_ad216e0735.jpg	#6D3063	深紫	紫	蓝 #1B7DCF 30%	center	0	49
+geometric/ds2_b2215e8e07.jpg	#4A3A29	深棕	棕	杏 #D7B48E 34%	mask	93	60
+geometric/ds2_b88d8009f7.jpg	#8284A4	灰紫	紫	-	center	0	41
+geometric/ds2_c3901fdb60.jpg	#AB493C	砖红	红	黑 #262626 34%	center	0	67
+geometric/ds2_c9caf5bb7c.jpg	#D6CCBC	浅灰	灰	豆沙 #906856 32%	center	0	49
+geometric/ds2_cd17be9ea0.jpg	#684028	咖啡	棕	-	center	0	29
+geometric/ds2_cfddac7e76.jpg	#BCA20F	芥末	黄	浅灰 #C4C9C9 29%	center	0	48
+geometric/ds2_d573bff12f.jpg	#252B2F	黑	黑	米白 #DEDACB 22%	center	0	42
+geometric/ds2_dd5269bb16.jpg	#7D433F	豆沙	红	驼 #BE9D86 30%	center	0	45
+geometric/ds2_e04753cf34.jpg	#E3E3E3	米白	白	-	center	0	49
+geometric/ds2_e9c61ba33d.jpg	#A28E7E	灰绿	绿	-	center	0	48
+geometric/ds2_ee2713da02.jpg	#DF958A	桃粉	粉	杏 #F1B79B 32%	center	0	40
+geometric/ds2_ef80be37bb.jpg	#565B67	深灰	灰	浅灰 #B4B5B7 47%	center	0	42
+geometric/ds2_f3381094f9.jpg	#0E0E11	黑	黑	灰紫 #A9699E 22%	center	0	45
+geometric/ds3_0c1cbe0396.jpg	#221C19	黑	黑	灰 #928476 30%	center	0	43
+geometric/ds3_1076d5e376.jpg	#B2AAAB	浅灰	灰	黑 #2A2431 24%	center	0	49
+geometric/ds3_12c0aea64d.jpg	#6D1315	酒红	红	灰绿 #949A90 44%	center	0	40
+geometric/ds3_28346371ea.jpg	#120E09	黑	黑	-	mask	26	39
+geometric/ds3_34e57144fa.jpg	#96A3AF	雾霾蓝	蓝	驼 #AB8262 28%	mask	41	34
+geometric/ds3_50b13adb46.jpg	#7B5E3D	咖啡	棕	-	mask	88	56
+geometric/ds3_5b3d072bb7.jpg	#676767	深灰	灰	-	mask	80	52
+geometric/ds3_5d17487f71.jpg	#E94EBB	紫	紫	-	center	0	39
+geometric/ds3_68544d0899.jpg	#734A2E	咖啡	棕	深棕 #504223 31%	mask	67	52
+geometric/ds3_7e39774b40.jpg	#C0B39F	燕麦	白	棕 #977622 25%	mask	91	74
+geometric/ds3_8cb8f53327.jpg	#AA8B6C	驼	棕	黑 #0E0705 36%	center	0	41
+geometric/ds3_a9b1defffe.jpg	#AC8965	驼	棕	豆沙 #914939 23%	mask	76	62
+geometric/ds3_ad354457f5.jpg	#8B6C59	豆沙	红	深棕 #411D11 25%	mask	62	51
+geometric/ds3_af5813f827.jpg	#894F3E	咖啡	棕	酒红 #822420 37%	mask	82	57
+geometric/ds3_afb6894966.jpg	#5B4C1D	军绿	绿	燕麦 #F8E3C4 20%	mask	72	57
+geometric/ds3_b2215e8e07.jpg	#4A3A29	深棕	棕	杏 #D7B48E 34%	mask	93	64
+geometric/ds3_b244149214.jpg	#383729	深灰	灰	-	mask	82	53
+geometric/ds3_b2a969ad4f.jpg	#817467	灰	灰	黑 #20191A 38%	mask	69	53
+geometric/ds3_b3db5c10b1.jpg	#3A3B3D	深灰	灰	-	mask	78	53
+geometric/ds3_b6b4dec1a3.jpg	#B1864E	驼	棕	-	mask	84	55
+geometric/ds3_bb82689b4c.jpg	#9C9A93	灰	灰	-	center	0	41
+geometric/ds3_bbd3d14fbe.jpg	#24242A	黑	黑	-	mask	61	53
+geometric/ds3_d1e6f2e5c8.jpg	#25181A	黑	黑	灰绿 #8C826E 32%	mask	78	59
+geometric/ds3_d2ac046aa8.jpg	#E57788	桃粉	粉	-	mask	52	52
+geometric/ds3_d78603cac8.jpg	#673F23	咖啡	棕	深棕 #4C4330 35%	mask	70	60
+geometric/ds3_dcc0e3caed.jpg	#68543A	咖啡	棕	灰 #99989C 25%	mask	66	51
+geometric/ds3_dd5269bb16.jpg	#7D433F	豆沙	红	驼 #BE9D86 30%	center	0	47
+geometric/ds3_e248b9b277.jpg	#A39180	灰	灰	深灰 #39343C 47%	mask	50	55
+geometric/ds3_e5bb13801f.jpg	#97997C	灰绿	绿	-	mask	90	59
+geometric/ds3_e9a4f003fb.jpg	#726C67	灰	灰	-	center	0	49
+geometric/ds3_fb081378b1.jpg	#A2A2A2	灰	灰	-	mask	79	43
+print/ds2_0017347682.jpg	#968F93	灰	灰	藏青 #3F3E5E 21%	center	0	65
+print/ds2_08769edf20.jpg	#E1CED2	浅灰	灰	藏青 #39415D 21%	mask	68	49
+print/ds2_184473ca93.jpg	#C8241D	红	红	-	center	0	48
+print/ds2_2d63016857.jpg	#314A76	藏青	蓝	雾霾蓝 #83A1BA 39%	center	0	49
+print/ds2_3a7c1b054e.jpg	#A73F31	砖红	红	藏青 #37384D 25%	mask	74	56
+print/ds2_4c0a829775.jpg	#E58350	橙	橙	黑 #311F18 26%	center	0	50
+print/ds2_514dc5994e.jpg	#4C58A6	蓝	蓝	灰蓝 #316E8E 25%	center	0	39
+print/ds2_58fcc2fb61.jpg	#4C579F	蓝	蓝	薄荷 #78BEBC 26%	center	0	35
+print/ds2_5a201fe0bb.jpg	#3A597A	深青	蓝	-	mask	41	52
+print/ds2_610c08b2a1.jpg	#615E5C	深灰	灰	黑 #151517 39%	center	0	45
+print/ds2_6fefaeca57.jpg	#43424A	深灰	灰	豆沙 #986164 22%	center	0	62
+print/ds2_70a9024c5b.jpg	#CEC7B6	燕麦	白	-	mask	34	44
+print/ds2_71c5171d43.jpg	#57B2CD	湖蓝	蓝	-	center	0	45
+print/ds2_7679a822b7.jpg	#C6C6C6	浅灰	灰	黑 #222326 41%	center	0	42
+print/ds2_7923e0350d.jpg	#B4AEA5	浅灰	灰	深灰 #654B4B 29%	center	0	37
+print/ds2_7a71849a5a.jpg	#453B84	靛蓝	蓝	紫 #A83BA2 23%	mask	85	55
+print/ds2_81be254129.jpg	#A9839B	灰紫	紫	-	mask	38	47
+print/ds2_9c8cd450b4.jpg	#6D6E70	灰	灰	深棕 #53252F 27%	center	0	51
+print/ds2_9d1d9f5c46.jpg	#D2DABF	燕麦	白	灰绿 #A29976 26%	mask	27	44
+print/ds2_9f55bc0556.jpg	#9D6444	棕	棕	卡其 #C69F63 33%	mask	36	50
+print/ds2_a1026dd870.jpg	#B07C67	驼	棕	豆沙 #724A4F 27%	mask	53	48
+print/ds2_a823821b42.jpg	#4D4D46	深灰	灰	灰 #9D9D94 42%	center	0	48
+print/ds2_ae95986f19.jpg	#201F1E	黑	黑	灰 #787771 31%	mask	51	47
+print/ds2_b14d5a631f.jpg	#4A2A1C	深棕	棕	砖红 #AF3921 31%	mask	99	67
+print/ds2_b26bd33c78.jpg	#F62533	红	红	-	center	0	65
+print/ds2_b85a86761b.jpg	#948D75	灰绿	绿	-	mask	84	57
+print/ds2_ba303c240d.jpg	#35202C	深棕	棕	雾霾蓝 #BBB4D1 23%	mask	89	64
+print/ds2_bace4333eb.jpg	#97989B	灰	灰	-	center	0	52
+print/ds2_c8e1c627b8.jpg	#EBCBCF	藕粉	粉	砖红 #E15D4F 25%	mask	48	46
+print/ds2_d760341191.jpg	#81837E	灰	灰	驼 #9D9065 47%	mask	27	47
+print/ds2_d9131acb39.jpg	#1B4D7B	藏青	蓝	卡其 #ACB272 29%	center	0	49
+print/ds2_db19337b94.jpg	#DBC7A2	燕麦	白	灰绿 #7C845C 32%	center	0	41
+print/ds2_e24c115c35.jpg	#D2D064	鹅黄	黄	玫红 #BD4688 25%	mask	86	60
+print/ds2_e2e2ab8c76.jpg	#CAABB5	藕粉	粉	豆沙 #9D625C 40%	mask	26	47
+print/ds2_f2d4e551aa.jpg	#24261F	黑	黑	灰绿 #A9A69B 34%	center	0	49
+print/ds2_ff3a7831c5.jpg	#B3B1AF	浅灰	灰	-	center	0	39
+print/ds3_046809cd26.jpg	#9F3747	酒红	红	藕粉 #CAA9A5 42%	mask	45	47
+print/ds3_16c21bd706.jpg	#1C1B1A	黑	黑	军绿 #797054 36%	center	0	55
+print/ds3_213a10e99a.jpg	#141414	黑	黑	-	mask	79	52
+print/ds3_23b2416f7a.jpg	#A75A2C	焦糖	棕	黑 #0D0404 24%	center	0	43
+print/ds3_27580ecd80.jpg	#EFEFEF	米白	白	-	center	0	36
+print/ds3_2feaf65671.jpg	#C0BDBC	浅灰	灰	黑 #1B1A19 33%	center	0	46
+print/ds3_3141aa6271.jpg	#E1CEAB	燕麦	白	深棕 #302A17 26%	mask	68	53
+print/ds3_34810d7a16.jpg	#9F9E9D	灰	灰	-	mask	81	57
+print/ds3_3f7da665da.jpg	#D74D30	红	红	杏 #FCCBB2 28%	mask	49	49
+print/ds3_4ca97564d7.jpg	#8A7054	军绿	绿	-	center	0	40
+print/ds3_51607159c4.jpg	#948893	灰	灰	深灰 #373444 37%	mask	72	55
+print/ds3_56dbeca567.jpg	#E5E5E5	米白	白	黑 #080808 37%	center	0	31
+print/ds3_57cca9f841.jpg	#A66551	豆沙	红	燕麦 #C3AD8B 36%	mask	59	41
+print/ds3_5f05404bba.jpg	#888480	灰	灰	黑 #211C1A 24%	center	0	43
+print/ds3_6fb3931f4f.jpg	#28333C	黑	黑	雾霾蓝 #92A8AF 39%	center	0	47
+print/ds3_72ca45fdbf.jpg	#8D847D	灰	灰	黑 #322724 21%	mask	74	48
+print/ds3_73ddb25df6.jpg	#D1352E	红	红	砖红 #A33635 23%	mask	26	47
+print/ds3_781ddbfd5e.jpg	#231D1A	黑	黑	深棕 #582B1B 39%	mask	79	59
+print/ds3_7bfe67ceef.jpg	#A85E42	焦糖	棕	鹅黄 #F5D970 25%	center	0	47
+print/ds3_7f0795b39d.jpg	#191619	黑	黑	浅绿 #B1EE9E 23%	mask	93	53
+print/ds3_9229144279.jpg	#483931	深灰	灰	深棕 #5C332B 24%	mask	73	58
+print/ds3_9e641d55bb.jpg	#605547	深灰	灰	酒红 #722A2E 24%	mask	40	41
+print/ds3_a624cfe8a1.jpg	#B7C1BE	浅灰	灰	深灰 #34323A 33%	mask	74	52
+print/ds3_a8186b2beb.jpg	#787562	灰	灰	-	center	0	45
+print/ds3_a9de011a55.jpg	#201C1A	黑	黑	灰绿 #ACA598 32%	center	0	50
+print/ds3_b2215e8e07.jpg	#4A3A29	深棕	棕	杏 #D7B48E 34%	mask	93	62
+print/ds3_bb3f2c3101.jpg	#556D7B	灰蓝	蓝	藏青 #3D527E 27%	mask	52	52
+print/ds3_bc99147567.jpg	#A89C9F	灰	灰	黑 #3F2E34 23%	center	0	48
+print/ds3_be58685ff2.jpg	#64534A	深灰	灰	浅灰 #B8AC9C 28%	mask	70	57
+print/ds3_c15acf2f6c.jpg	#48292B	深棕	棕	酒红 #9D3339 27%	center	0	47
+print/ds3_c5470adcd2.jpg	#6B635E	深灰	灰	-	mask	61	49
+print/ds3_ce350b4eb1.jpg	#604A40	深棕	棕	浅灰 #D8BFB9 21%	mask	40	50
+print/ds3_d786d1dd64.jpg	#353032	黑	黑	豆沙 #764041 23%	center	0	47
+print/ds3_ef6005b796.jpg	#B680AE	薰衣草	紫	深紫 #622B5B 20%	center	0	31
+print/ds3_f15f933c77.jpg	#5B5444	深灰	灰	-	mask	82	60
+print/ds3_f2d4e551aa.jpg	#24261F	黑	黑	灰绿 #A9A69B 34%	center	0	48
+
+images analyzed: 342   foreground mask used: 125 (36.5%)   avg 47.3 ms/img
+solid: 34 images, mask used 1 (2.9%)

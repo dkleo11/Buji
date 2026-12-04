@@ -1,0 +1,218 @@
+import SwiftUI
+import SwiftData
+
+/// 布料详情：大图、颜色花纹、尺寸价格、使用情况、备注；菜单里编辑 / 废弃 / 恢复 / 删除
+struct FabricDetailView: View {
+    let fabric: Fabric
+
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    /// 作品数组字段进不了 #Predicate，先全取回再按这块布过滤；用 @Query 保证作品增删后这里跟着刷新
+    @Query(sort: \Work.madeAt, order: .reverse) private var allWorks: [Work]
+
+    @State private var heroImage: UIImage?
+    @State private var showEdit = false
+    @State private var showDiscardDialog = false
+    @State private var showDeleteDialog = false
+    @State private var toast: String?
+
+    private var works: [Work] {
+        allWorks.filter { $0.fabricUsages.contains { $0.fabricID == fabric.id } }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                hero
+                    .aspectRatio(4 / 3, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                statusRow
+            }
+
+            Section("颜色与花纹") {
+                LabeledContent("颜色") {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(fabric.swatchColor)
+                            .frame(width: 14, height: 14)
+                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5))
+                        Text(fabric.colorName)
+                    }
+                }
+                LabeledContent("分类", value: fabric.colorCategory)
+                LabeledContent("花纹") {
+                    Label(fabric.pattern, systemImage: fabric.patternValue.symbol)
+                }
+            }
+
+            Section("尺寸与价格") {
+                LabeledContent("尺寸", value: "\(Fmt.number(fabric.lengthCm)) × \(Fmt.number(fabric.widthCm)) cm")
+                LabeledContent("原面积", value: Fmt.area(fabric.originalAreaCm2))
+                LabeledContent("总价", value: Fmt.money(fabric.price))
+                LabeledContent("单价", value: Fmt.pricePerM2(fabric.pricePerCm2))
+            }
+
+            Section("使用情况") {
+                LabeledContent("已用面积", value: Fmt.area(fabric.usedAreaCm2))
+                LabeledContent("剩余面积", value: Fmt.area(fabric.remainingAreaCm2))
+                LabeledContent("剩余价值", value: Fmt.money(fabric.remainingValue))
+                usedByWorks
+            }
+
+            if !fabric.notes.isEmpty {
+                Section("备注") {
+                    Text(fabric.notes)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(fabric.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        showEdit = true
+                    } label: {
+                        Label("编辑", systemImage: "pencil")
+                    }
+                    if fabric.isDiscarded {
+                        Button {
+                            restore()
+                        } label: {
+                            Label("恢复为可用", systemImage: "arrow.uturn.backward")
+                        }
+                    } else {
+                        Button {
+                            showDiscardDialog = true
+                        } label: {
+                            Label("废弃此布料", systemImage: "archivebox")
+                        }
+                    }
+                    Divider()
+                    Button(role: .destructive) {
+                        showDeleteDialog = true
+                    } label: {
+                        Label("删除", systemImage: "trash")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+            }
+        }
+        .sheet(isPresented: $showEdit) {
+            FabricFormView(fabric: fabric)
+        }
+        // 菜单项不是真正的视图，弹窗挂不到按钮上，这里挂到列表由状态驱动
+        .confirmationDialog("废弃此布料？", isPresented: $showDiscardDialog, titleVisibility: .visible) {
+            Button("废弃", role: .destructive) { discard() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("剩余 \(Fmt.area(fabric.remainingAreaCm2)) 将不再可用，也不会计入任何作品")
+        }
+        .confirmationDialog("删除这块布料？", isPresented: $showDeleteDialog, titleVisibility: .visible) {
+            Button("删除", role: .destructive) { deleteFabric() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("删除后无法恢复。作品里已经记下的用量不受影响。")
+        }
+        .successToast($toast)
+        .task(id: fabric.photoData) {
+            guard let data = fabric.photoData else {
+                heroImage = nil
+                return
+            }
+            heroImage = await Task.detached(priority: .userInitiated) {
+                ImageStore.thumbnail(from: data, maxSide: 1200)
+            }.value
+        }
+    }
+
+    // MARK: - 顶部
+
+    @ViewBuilder
+    private var hero: some View {
+        if let heroImage {
+            Image(uiImage: heroImage)
+                .resizable()
+                .scaledToFill()
+        } else {
+            ZStack {
+                fabric.swatchColor
+                Text(fabric.colorName)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(fabric.swatchColor.relativeBrightness > 0.6 ? Color.black : Color.white)
+            }
+        }
+    }
+
+    private var statusRow: some View {
+        HStack {
+            Text("状态")
+            Spacer()
+            if fabric.isDiscarded {
+                Text("已废弃 · \(Fmt.date(fabric.discardedAt ?? Date()))")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("可用")
+                    .foregroundStyle(Theme.accent)
+            }
+        }
+    }
+
+    // MARK: - 使用情况
+
+    private var usedByWorks: some View {
+        let list = works
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("用在了这些作品")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            if list.isEmpty {
+                Text("还没用过")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(list) { work in
+                    let usages = work.fabricUsages.filter { $0.fabricID == fabric.id }
+                    let total = usages.reduce(0) { $0 + $1.areaCm2 }
+                    let discardedHere = usages.contains { $0.discardRemaining }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(work.title)
+                        Text(
+                            "\(Fmt.date(work.madeAt)) · 用了 \(Fmt.area(total))"
+                                + (discardedHere ? " · 同时废弃了余料" : "")
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    // MARK: - 操作
+
+    private func discard() {
+        fabric.isDiscarded = true
+        fabric.discardedAt = Date()
+        try? context.save()
+        toast = "已废弃「\(fabric.name)」"
+    }
+
+    private func restore() {
+        fabric.isDiscarded = false
+        fabric.discardedAt = nil
+        try? context.save()
+        toast = "已恢复为可用"
+    }
+
+    /// 先退出详情页，等视图释放后再删，避免可见视图还引用着被删的对象
+    private func deleteFabric() {
+        dismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            context.delete(fabric)
+            try? context.save()
+        }
+    }
+}

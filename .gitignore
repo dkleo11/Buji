@@ -1,0 +1,21 @@
+DerivedData*/
+*.xcodeproj
+.DS_Store
+*.ipa
+
+# ML：只保留训练/实验代码，数据、虚拟环境、模型产物不入库
+ml/venv/
+ml/data/
+ml/data_smoke/
+ml/runs/
+ml/pattern_lab/models/
+ml/pattern_lab/*.jsonl
+ml/pattern_lab/fabric*/
+ml/pattern_lab/sheets*/
+
+# 本地备份与内部文档
+backup_before_bugfix/
+BUGFIX_REPORT*.md
+
+# ML 模型源文件：超 GitHub 100MB 限制，改为挂 Release 附件（见 README）
+Buji/Resources/Models/

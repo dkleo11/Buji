@@ -1,0 +1,24 @@
+Swift verify — 342 images (solid=34 stripe=34 plaid=58 dot=45 floral=40 geometric=59 print=72)
+
+S0 zero-shot (url)                      top-1  66.4%   top-3  89.2%   (n=342)
+S1 zero-shot (url)                      top-1  69.6%   top-3  87.7%   (n=342)
+S0+S1 avg zero-shot (url)               top-1  68.4%   top-3  89.5%   (n=342)
+S0+S1 calibrated (url)                  top-1  81.0%   top-3  98.0%   (n=342)
+S0+S1 avg zero-shot (cgImage->512)      top-1  69.6%   top-3  90.4%   (n=342)
+S0+S1 calibrated (cgImage->512, App pathtop-1  79.5%   top-3  98.0%   (n=342)   avg    8.9 ms/img
+embed(url) both models: avg 10.0 ms/img
+top-1 mismatches url vs cgImage(512): 16/342
+
+per-class accuracy (calibrated, url):        solid 85.3%   stripe 85.3%   plaid 94.8%   dot 77.8%   floral 80.0%   geometric 72.9%   print 75.0%
+per-class accuracy (calibrated, App path):   solid 79.4%   stripe 85.3%   plaid 93.1%   dot 77.8%   floral 80.0%   geometric 69.5%   print 75.0%
+per-class accuracy (S0+S1 avg zero-shot):    solid 67.6%   stripe 85.3%   plaid 94.8%   dot 73.3%   floral 77.5%   geometric 47.5%   print 48.6%
+
+confusion (rows = true, cols = predicted)
+            solid  stripe plaid  dot    floral geometrprint  
+solid            29      1      0      1      0      1      2
+stripe            3     29      0      0      0      1      1
+plaid             0      0     55      0      0      3      0
+dot               0      0      2     35      1      5      2
+floral            0      0      0      0     32      1      7
+geometric         1      1      1      5      0     43      8
+print             2      2      0      2      7      5     54

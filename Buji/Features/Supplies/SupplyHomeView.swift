@@ -1,0 +1,147 @@
+import SwiftUI
+import SwiftData
+
+/// 辅料 tab 根视图：按单位分「按米计 / 按个计」两组列出所有辅料
+struct SupplyHomeView: View {
+    @Query(sort: \Supply.createdAt, order: .reverse) private var supplies: [Supply]
+    @Environment(\.modelContext) private var context
+
+    @State private var showCalculator = false
+    @State private var showAddForm = false
+    @State private var editingSupply: Supply?
+    @State private var pendingDelete: Supply?
+    @State private var toast: String?
+
+    private var meterSupplies: [Supply] { supplies.filter { $0.unitValue == .meter } }
+    private var pieceSupplies: [Supply] { supplies.filter { $0.unitValue == .piece } }
+    private var totalValue: Double { supplies.reduce(0) { $0 + $1.stockCost } }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if supplies.isEmpty {
+                    VStack {
+                        Spacer(minLength: 0)
+                        EmptyStateView(icon: "scissors", title: "还没有辅料", message: "纽扣、拉链、花边、线……都可以记在这里算成本")
+                        Spacer(minLength: 0)
+                    }
+                } else {
+                    supplyList
+                }
+            }
+            .navigationTitle("辅料")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showCalculator = true
+                    } label: {
+                        Label("计算器", systemImage: "plus.forwardslash.minus")
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showAddForm = true
+                    } label: {
+                        Label("新增辅料", systemImage: "plus")
+                    }
+                }
+            }
+            .sheet(isPresented: $showCalculator) {
+                SupplyCostCalculatorView()
+            }
+            .sheet(isPresented: $showAddForm) {
+                SupplyFormView(supply: nil)
+            }
+            .sheet(item: $editingSupply) { supply in
+                SupplyFormView(supply: supply)
+            }
+            .successToast($toast)
+        }
+    }
+
+    // MARK: - 列表
+
+    private var supplyList: some View {
+        List {
+            Section {
+                HStack {
+                    Text("共 \(supplies.count) 种")
+                    Spacer()
+                    Text("库存价值 \(Fmt.money(totalValue))")
+                        .foregroundStyle(.secondary)
+                }
+                .font(.subheadline)
+            }
+
+            if !meterSupplies.isEmpty {
+                Section("按米计") {
+                    ForEach(meterSupplies) { supply in
+                        supplyRow(supply)
+                    }
+                }
+            }
+
+            if !pieceSupplies.isEmpty {
+                Section("按个计") {
+                    ForEach(pieceSupplies) { supply in
+                        supplyRow(supply)
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+    }
+
+    private func supplyRow(_ supply: Supply) -> some View {
+        Button {
+            editingSupply = supply
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(supply.name)
+                        .foregroundStyle(.primary)
+                    Text(supply.priceLabel)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text("库存 \(Fmt.number(supply.stockQuantity)) \(supply.unit) · \(Fmt.money(supply.stockCost))")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button(role: .destructive) {
+                pendingDelete = supply
+            } label: {
+                Label("删除", systemImage: "trash")
+            }
+        }
+        // 挂在这一行上（而不是挂在整个 List 上），确认框才会对着被删的那一行弹出
+        .confirmationDialog(
+            "删除「\(supply.name)」？",
+            isPresented: Binding(
+                get: { pendingDelete?.id == supply.id },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("删除", role: .destructive) {
+                delete(supply)
+            }
+        } message: {
+            Text("删除后无法恢复。作品里记过的辅料成本是快照，不受影响。")
+        }
+    }
+
+    // MARK: - 操作
+
+    private func delete(_ supply: Supply) {
+        let name = supply.name
+        pendingDelete = nil
+        context.delete(supply)
+        try? context.save()
+        toast = "已删除「\(name)」"
+    }
+}

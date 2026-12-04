@@ -1,0 +1,142 @@
+{
+ "solid#0": {
+  "cls": "solid",
+  "text": "a photo of plain solid color fabric"
+ },
+ "solid#1": {
+  "cls": "solid",
+  "text": "a close-up of plain dyed cloth with no pattern"
+ },
+ "solid#2": {
+  "cls": "solid",
+  "text": "solid color linen textile"
+ },
+ "solid#3": {
+  "cls": "solid",
+  "text": "a smooth single-color cotton fabric texture"
+ },
+ "solid#4": {
+  "cls": "solid",
+  "text": "plain undyed or dyed fabric without any print"
+ },
+ "stripe#0": {
+  "cls": "stripe",
+  "text": "a photo of striped fabric"
+ },
+ "stripe#1": {
+  "cls": "stripe",
+  "text": "a close-up of striped cloth"
+ },
+ "stripe#2": {
+  "cls": "stripe",
+  "text": "a textile with vertical stripes pattern"
+ },
+ "stripe#3": {
+  "cls": "stripe",
+  "text": "a striped cotton material"
+ },
+ "stripe#4": {
+  "cls": "stripe",
+  "text": "striped woven fabric texture"
+ },
+ "plaid#0": {
+  "cls": "plaid",
+  "text": "a photo of plaid fabric"
+ },
+ "plaid#1": {
+  "cls": "plaid",
+  "text": "a close-up of tartan checkered cloth"
+ },
+ "plaid#2": {
+  "cls": "plaid",
+  "text": "gingham check fabric texture"
+ },
+ "plaid#3": {
+  "cls": "plaid",
+  "text": "a checkered plaid woven textile pattern"
+ },
+ "plaid#4": {
+  "cls": "plaid",
+  "text": "tartan pattern fabric"
+ },
+ "dot#0": {
+  "cls": "dot",
+  "text": "a photo of polka dot fabric"
+ },
+ "dot#1": {
+  "cls": "dot",
+  "text": "a close-up of fabric with dots pattern"
+ },
+ "dot#2": {
+  "cls": "dot",
+  "text": "dotted swiss cotton textile"
+ },
+ "dot#3": {
+  "cls": "dot",
+  "text": "a cloth with round spots pattern"
+ },
+ "dot#4": {
+  "cls": "dot",
+  "text": "polka-dot print fabric"
+ },
+ "floral#0": {
+  "cls": "floral",
+  "text": "a photo of floral fabric"
+ },
+ "floral#1": {
+  "cls": "floral",
+  "text": "a close-up of flower printed cloth"
+ },
+ "floral#2": {
+  "cls": "floral",
+  "text": "a textile with a floral print pattern"
+ },
+ "floral#3": {
+  "cls": "floral",
+  "text": "small flowers printed on cotton fabric"
+ },
+ "floral#4": {
+  "cls": "floral",
+  "text": "floral pattern textile"
+ },
+ "geometric#0": {
+  "cls": "geometric",
+  "text": "a photo of geometric patterned fabric"
+ },
+ "geometric#1": {
+  "cls": "geometric",
+  "text": "a close-up of cloth with geometric shapes print"
+ },
+ "geometric#2": {
+  "cls": "geometric",
+  "text": "a textile with triangles and zigzag pattern"
+ },
+ "geometric#3": {
+  "cls": "geometric",
+  "text": "abstract geometric print fabric"
+ },
+ "geometric#4": {
+  "cls": "geometric",
+  "text": "chevron or diamond pattern fabric"
+ },
+ "print#0": {
+  "cls": "print",
+  "text": "a photo of printed fabric with an abstract pattern"
+ },
+ "print#1": {
+  "cls": "print",
+  "text": "a close-up of animal print cloth"
+ },
+ "print#2": {
+  "cls": "print",
+  "text": "paisley pattern textile"
+ },
+ "print#3": {
+  "cls": "print",
+  "text": "tie-dye or marbled fabric"
+ },
+ "print#4": {
+  "cls": "print",
+  "text": "a fabric with a novelty print"
+ }
+}

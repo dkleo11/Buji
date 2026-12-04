@@ -1,0 +1,43 @@
+name: Buji
+options:
+  bundleIdPrefix: com.leo
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5"
+    DEVELOPMENT_TEAM: G4J9LCX6M8
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Buji:
+    type: application
+    platform: iOS
+    sources:
+      - path: Buji
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.leo.buji
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Buji/Info.plist
+      properties:
+        CFBundleDisplayName: 布迹
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # 备选应用图标：设置 › 外观 › 应用图标 里可切换（PNG 在 bundle 根，文件名 = 这里的 key；与 Lietae 同一套机制）
+        CFBundleIcons:
+          CFBundleAlternateIcons:
+            IconMocha:
+              CFBundleIconFiles: [IconMocha]
+              UIPrerenderedIcon: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSCameraUsageDescription: 拍摄布料照片，用于自动识别布料的颜色与花纹。
+        NSPhotoLibraryUsageDescription: 从相册选择布料或作品照片。
+        ITSAppUsesNonExemptEncryption: false
