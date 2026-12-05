@@ -141,7 +141,13 @@ struct SupplyHomeView: View {
         let name = supply.name
         pendingDelete = nil
         context.delete(supply)
-        try? context.save()
-        toast = "已删除「\(name)」"
+        do {
+            try context.save()
+            toast = "已删除「\(name)」"
+        } catch {
+            // 删除没写进库就撤回，别让已删对象留在 context 里被下一次 save 写盘
+            context.rollback()
+            toast = "删除失败，请重试"
+        }
     }
 }

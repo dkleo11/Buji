@@ -9,7 +9,13 @@ private struct FabricDraft: Identifiable {
     var fabricID: UUID
     var lengthCm: Double = 0
     var widthCm: Double = 0
-    var areaCm2: Double { lengthCm * widthCm }
+    /// 面积 = 长 × 宽。负长宽相乘会得正面积、绕过「面积必须大于 0」的校验，
+    /// 所以各自先夹成非负有限值再相乘
+    var areaCm2: Double {
+        let l = lengthCm.isFinite ? max(0, lengthCm) : 0
+        let w = widthCm.isFinite ? max(0, widthCm) : 0
+        return l * w
+    }
     /// 用完后这块布的剩余部分作废（计入本作品成本）
     var discard: Bool = false
 
@@ -67,6 +73,8 @@ struct WorkFormView: View {
     @State private var showTitleError = false
     /// 防连点：sheet 收起动画期间「保存」仍能点，不加锁会插两条作品、扣两次库存
     @State private var isSaving = false
+    /// 保存失败时告诉用户，而不是静默收起表单丢内容
+    @State private var saveError: String?
 
     @FocusState private var focusedField: Field?
 
@@ -107,10 +115,16 @@ struct WorkFormView: View {
     /// 这次能用到的面积 = 当前剩余 + 本作品原先扣掉的，上限是布料原面积
     /// （与 revertFromInventory 的 min(originalAreaCm2, …) 一致，保存时快照就是按还回去后的剩余算的）。
     /// 布料已被删时无从得知原面积，只退回本作品原先扣掉的量。
+    /// 库里的值若因旧版本 bug 出现过 NaN / inf，一律按 0，别让非有限值污染校验和快照。
     private func availableArea(for fabricID: UUID) -> Double {
         let returned = areaAlreadyUsed(fabricID)
-        guard let fabric = fabric(for: fabricID) else { return returned }
-        return min(fabric.originalAreaCm2, fabric.remainingAreaCm2 + returned)
+        guard let fabric = fabric(for: fabricID) else {
+            return returned.isFinite ? max(0, returned) : 0
+        }
+        let base = fabric.remainingAreaCm2.isFinite ? fabric.remainingAreaCm2 : 0
+        let original = fabric.originalAreaCm2.isFinite ? fabric.originalAreaCm2 : 0
+        let value = min(original, base + returned)
+        return value.isFinite ? max(0, value) : 0
     }
 
     private func quantityAlreadyUsed(_ supplyID: UUID) -> Double {
@@ -196,8 +210,19 @@ struct WorkFormView: View {
         return Set(totals.filter { $0.value > availableArea(for: $0.key) + Self.areaTolerance }.keys)
     }
 
+    private func invalidReason(_ draft: FabricDraft) -> String? {
+        guard draft.lengthCm.isFinite, draft.lengthCm > 0,
+              draft.widthCm.isFinite, draft.widthCm > 0 else {
+            return "请输入大于 0 的长和宽"
+        }
+        if overUsedFabricIDs.contains(draft.fabricID) {
+            return "超出了这块布的剩余面积"
+        }
+        return nil
+    }
+
     private func isInvalid(_ draft: FabricDraft) -> Bool {
-        draft.areaCm2 <= 0 || overUsedFabricIDs.contains(draft.fabricID)
+        invalidReason(draft) != nil
     }
 
     private var hasInvalidFabricInput: Bool {
@@ -228,6 +253,14 @@ struct WorkFormView: View {
             .alert("请给作品起个名字", isPresented: $showTitleError) {
                 Button("好", role: .cancel) {}
             }
+            .alert("保存失败", isPresented: Binding(
+                get: { saveError != nil },
+                set: { if !$0 { saveError = nil } }
+            )) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text(saveError ?? "数据没有写入，请重试。")
+            }
             .sheet(isPresented: $showFabricPicker) {
                 FabricPickerSheet(
                     fabrics: fabrics.filter { isSelectable($0) },
@@ -242,7 +275,7 @@ struct WorkFormView: View {
                 }
             }
             .onChange(of: photoData, initial: true) { _, data in
-                photoPreview = data.flatMap { ImageStore.thumbnail(from: $0, maxSide: 600) }
+                photoPreview = data.flatMap { ImageStore.thumbnail(from: $0, maxSide: 120) }
             }
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
@@ -351,7 +384,8 @@ struct WorkFormView: View {
                     pricePerCm2: pricePerCm2(draft),
                     availableArea: availableArea(for: draft.fabricID),
                     scrapArea: scrapArea(draft),
-                    invalid: isInvalid(draft)
+                    invalid: isInvalid(draft),
+                    invalidHint: invalidReason(draft)
                 )
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     Button(role: .destructive) {
@@ -478,8 +512,12 @@ struct WorkFormView: View {
         do {
             try context.save()
         } catch {
-            // 保存失败时把库存扣减 / 作品改动一起撤回，否则这些半截改动会留在 context 里被下一次 save 写进库
+            // 保存失败时把库存扣减 / 作品改动一起撤回，否则这些半截改动会留在 context 里被下一次 save 写进库。
+            // 不能 dismiss：用户填的整张表单会凭空消失，重新点保存即可再试。
             context.rollback()
+            isSaving = false
+            saveError = "保存失败，请重试。"
+            return
         }
         dismiss()
     }
@@ -488,7 +526,7 @@ struct WorkFormView: View {
     /// 同一块布的余料只在第一行勾了「用后废弃」的草稿上计一次，与成本预览 scrapArea 一致。
     private func makeFabricUsages() -> [FabricUsage] {
         let usedByFabric = Dictionary(grouping: fabricDrafts, by: \.fabricID)
-            .mapValues { $0.reduce(0) { $0 + $1.areaCm2 } }
+            .mapValues { drafts in drafts.reduce(0) { $0 + $1.areaCm2 } }
         return fabricDrafts.map { draft in
             let discarded: Double
             if draft.discard, ownsScrap(draft) {
@@ -501,15 +539,20 @@ struct WorkFormView: View {
             } else {
                 discarded = 0
             }
+            // 负长宽相乘会得正面积、绕过表单校验；非有限值也会污染成本计算。写快照前再夹一次
+            let length = draft.lengthCm.isFinite ? max(0, draft.lengthCm) : 0
+            let width = draft.widthCm.isFinite ? max(0, draft.widthCm) : 0
+            let unitPrice = pricePerCm2(draft)
+            let price = unitPrice.isFinite ? max(0, unitPrice) : 0
             return FabricUsage(
                 fabricID: draft.fabricID,
                 fabricName: fabricName(draft),
-                areaCm2: draft.areaCm2,
-                lengthCm: draft.lengthCm,
-                widthCm: draft.widthCm,
-                pricePerCm2: pricePerCm2(draft),
+                areaCm2: length * width,
+                lengthCm: length,
+                widthCm: width,
+                pricePerCm2: price,
                 discardRemaining: draft.discard,
-                discardedAreaCm2: discarded
+                discardedAreaCm2: discarded.isFinite ? max(0, discarded) : 0
             )
         }
     }
@@ -539,6 +582,8 @@ private struct FabricDraftRow: View {
     /// 「用后废弃」计入成本的余料面积（由表单按同一块布的合计用量算好传进来，和保存的快照一致）
     let scrapArea: Double
     let invalid: Bool
+    /// 校验失败的具体原因（尺寸不合法 / 超出剩余面积）
+    let invalidHint: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -564,8 +609,8 @@ private struct FabricDraftRow: View {
                     .monospacedDigit()
                     .foregroundStyle(invalid ? Color.red : Color.primary)
             }
-            if invalid {
-                Text(draft.areaCm2 <= 0 ? "请输入大于 0 的长和宽" : "超出了这块布的剩余面积")
+            if let invalidHint {
+                Text(invalidHint)
                     .font(.caption)
                     .foregroundStyle(.red)
             }

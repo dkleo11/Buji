@@ -214,6 +214,8 @@ enum DataTransferError: Error {
     case notBujiBackup
     /// 不是合法 JSON，或结构 / 日期格式不完整
     case unreadable
+    /// 备份文件来自更高版本的 App，本版本不认识里面的新字段
+    case unsupportedVersion(Int)
 }
 
 /// 库里已有记录的 id 集合，导入时据此跳过
@@ -288,7 +290,7 @@ enum DataTransfer {
 
     // MARK: 导入
 
-    /// 解析并校验：format 不对抛 notBujiBackup，其它解析失败抛 unreadable
+    /// 解析并校验：format 不对抛 notBujiBackup，版本高于本 App 抛 unsupportedVersion，其它解析失败抛 unreadable
     static func parseBackup(_ data: Data) throws -> BujiBackup {
         guard let probe = try? decoder.decode(FormatProbe.self, from: data) else {
             throw DataTransferError.unreadable
@@ -296,11 +298,17 @@ enum DataTransfer {
         guard probe.format == BujiBackup.formatIdentifier else {
             throw DataTransferError.notBujiBackup
         }
+        let backup: BujiBackup
         do {
-            return try decoder.decode(BujiBackup.self, from: data)
+            backup = try decoder.decode(BujiBackup.self, from: data)
         } catch {
             throw DataTransferError.unreadable
         }
+        // 新版本可能加了字段或改了语义：宁可拒绝，也不要按旧规则导入出一半数据
+        guard backup.version <= BujiBackup.currentVersion else {
+            throw DataTransferError.unsupportedVersion(backup.version)
+        }
+        return backup
     }
 
     /// 备份里真正会被写入的条数（去掉库里已有和文件内重复的）

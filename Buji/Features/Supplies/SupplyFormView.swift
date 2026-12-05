@@ -17,6 +17,10 @@ struct SupplyFormView: View {
 
     @FocusState private var focusedField: Field?
     @State private var showNameError = false
+    /// 防连点：保存到收起动画之间按钮仍可点，重复插入会多一条辅料
+    @State private var isSaving = false
+    /// 保存失败时告诉用户，而不是静默收起表单丢内容
+    @State private var saveError: String?
 
     private enum Field { case name, notes }
 
@@ -74,34 +78,57 @@ struct SupplyFormView: View {
             .alert("请填写辅料名称", isPresented: $showNameError) {
                 Button("好", role: .cancel) {}
             }
+            .alert("保存失败", isPresented: Binding(
+                get: { saveError != nil },
+                set: { if !$0 { saveError = nil } }
+            )) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text(saveError ?? "数据没有写入，请重试。")
+            }
         }
     }
 
     // MARK: - 保存
 
     private func save() {
+        guard !isSaving else { return }
+        isSaving = true
         // 先收起键盘，让输入法把还没提交的字写进 @State，再读
         focusedField = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else {
-                showNameError = true
-                return
-            }
-            // 外接键盘 / 粘贴可以输入负数或 inf，单价和数量都不该是
-            let price = unitPrice.isFinite ? max(0, unitPrice) : 0
-            let qty = quantity.isFinite ? max(0, quantity) : 0
-            if let supply {
-                supply.name = trimmed
-                supply.unitValue = unit
-                supply.unitPrice = price
-                supply.stockQuantity = qty
-                supply.notes = notes
-            } else {
-                context.insert(Supply(name: trimmed, unit: unit, unitPrice: price, stockQuantity: qty, notes: notes))
-            }
-            try? context.save()
-            dismiss()
+            performSave()
         }
+    }
+
+    private func performSave() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            isSaving = false
+            showNameError = true
+            return
+        }
+        // 外接键盘 / 粘贴可以输入负数或 inf，单价和数量都不该是
+        let price = unitPrice.isFinite ? max(0, unitPrice) : 0
+        let qty = quantity.isFinite ? max(0, quantity) : 0
+        if let supply {
+            supply.name = trimmed
+            supply.unitValue = unit
+            supply.unitPrice = price
+            supply.stockQuantity = qty
+            supply.notes = notes
+        } else {
+            context.insert(Supply(name: trimmed, unit: unit, unitPrice: price, stockQuantity: qty, notes: notes))
+        }
+        do {
+            try context.save()
+        } catch {
+            // 保存失败时撤回这次改动，保留表单让用户重试
+            context.rollback()
+            isSaving = false
+            saveError = "保存失败，请重试。"
+            return
+        }
+        dismiss()
     }
 }

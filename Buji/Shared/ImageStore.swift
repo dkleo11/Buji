@@ -14,7 +14,12 @@ enum ImageStore {
         let longest = max(size.width, size.height)
         guard longest > maxSide, longest > 0 else { return image }
         let scale = maxSide / longest
-        let newSize = CGSize(width: floor(size.width * scale), height: floor(size.height * scale))
+        // 极端长条图（如 1×10000）按比例算出的短边 floor 后会是 0，UIGraphicsImageRenderer
+        // 拿到 0 尺寸的上下文会画不出内容（甚至触发断言）；短边至少留 1 像素
+        let newSize = CGSize(
+            width: max(1, floor(size.width * scale)),
+            height: max(1, floor(size.height * scale))
+        )
         let format = UIGraphicsImageRendererFormat.default()
         format.scale = 1
         return UIGraphicsImageRenderer(size: newSize, format: format).image { _ in

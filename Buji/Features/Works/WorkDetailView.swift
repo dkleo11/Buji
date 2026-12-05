@@ -115,8 +115,15 @@ struct WorkDetailView: View {
         .sheet(isPresented: $showEdit) {
             WorkFormView(work: work)
         }
-        .onChange(of: work.photoData, initial: true) { _, data in
-            photo = data.flatMap { ImageStore.thumbnail(from: $0, maxSide: 1200) }
+        .task(id: work.photoData) {
+            // 详情大图（最长边约 400 点）在后台解码，别在主线程解 1200px
+            guard let data = work.photoData else {
+                photo = nil
+                return
+            }
+            photo = await Task.detached(priority: .userInitiated) {
+                ImageStore.thumbnail(from: data, maxSide: 400)
+            }.value
         }
     }
 

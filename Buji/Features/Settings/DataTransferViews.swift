@@ -85,19 +85,44 @@ struct DataTransferRows: View {
         switch result {
         case .success(let url):
             let accessed = url.startAccessingSecurityScopedResource()
-            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try Data(contentsOf: url)
-                pendingBackup = try DataTransfer.parseBackup(data)
-            } catch DataTransferError.notBujiBackup {
-                notice = "不是布迹的备份文件"
-            } catch {
-                notice = "文件无法读取"
+            // 含照片的备份可能几十 MB：读文件 + JSON 解析都放后台，别把主线程卡住几秒
+            Task { @MainActor in
+                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                let parsed = await Task.detached(priority: .userInitiated) { () -> Result<BujiBackup, Error> in
+                    do {
+                        let data = try Data(contentsOf: url)
+                        return .success(try DataTransfer.parseBackup(data))
+                    } catch {
+                        return .failure(error)
+                    }
+                }.value
+                switch parsed {
+                case .success(let backup):
+                    pendingBackup = backup
+                case .failure(let error):
+                    showParseError(error)
+                }
             }
         case .failure(let error):
             // 用户取消选择时不弹提示
             let ns = error as NSError
             guard !(ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError) else { return }
+            notice = "文件无法读取"
+        }
+    }
+
+    /// 把解析错误翻译成用户能看懂的一句话
+    private func showParseError(_ error: Error) {
+        guard let transferError = error as? DataTransferError else {
+            notice = "文件无法读取"
+            return
+        }
+        switch transferError {
+        case .notBujiBackup:
+            notice = "不是布迹的备份文件"
+        case .unsupportedVersion:
+            notice = "备份来自更新版本的布迹，请先更新 App 再导入"
+        case .unreadable:
             notice = "文件无法读取"
         }
     }

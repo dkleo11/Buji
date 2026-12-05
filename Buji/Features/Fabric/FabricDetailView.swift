@@ -123,7 +123,7 @@ struct FabricDetailView: View {
                 return
             }
             heroImage = await Task.detached(priority: .userInitiated) {
-                ImageStore.thumbnail(from: data, maxSide: 1200)
+                ImageStore.thumbnail(from: data, maxSide: 400)
             }.value
         }
     }
@@ -196,15 +196,24 @@ struct FabricDetailView: View {
     private func discard() {
         fabric.isDiscarded = true
         fabric.discardedAt = Date()
-        try? context.save()
-        toast = "已废弃「\(fabric.name)」"
+        persist("已废弃「\(fabric.name)」")
     }
 
     private func restore() {
         fabric.isDiscarded = false
         fabric.discardedAt = nil
-        try? context.save()
-        toast = "已恢复为可用"
+        persist("已恢复为可用")
+    }
+
+    /// 保存失败时 rollback 并如实提示；不能先报「已废弃」再悄悄丢掉写入
+    private func persist(_ successMessage: String) {
+        do {
+            try context.save()
+            toast = successMessage
+        } catch {
+            context.rollback()
+            toast = "操作失败，请重试"
+        }
     }
 
     /// 先退出详情页，等视图释放后再删，避免可见视图还引用着被删的对象
@@ -212,7 +221,12 @@ struct FabricDetailView: View {
         dismiss()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             context.delete(fabric)
-            try? context.save()
+            do {
+                try context.save()
+            } catch {
+                // 删除没写进库就撤回，别让已删对象留在 context 里被下一次 save 写盘
+                context.rollback()
+            }
         }
     }
 }

@@ -14,7 +14,7 @@ ml/pattern_lab/fabric*/
 ml/pattern_lab/sheets*/
 
 # 本地备份与内部文档
-backup_before_bugfix/
+backup_before_*/
 BUGFIX_REPORT*.md
 
 # ML 模型源文件：超 GitHub 100MB 限制，改为挂 Release 附件（见 README）

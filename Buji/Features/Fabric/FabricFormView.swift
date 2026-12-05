@@ -44,6 +44,10 @@ struct FabricFormView: View {
     @State private var analysisToken = 0
 
     @State private var showSizeAlert = false
+    /// 防连点：保存到收起动画之间按钮仍可点，重复插入会多一条布料
+    @State private var isSaving = false
+    /// 保存失败时告诉用户，而不是静默收起表单丢内容
+    @State private var saveError: String?
     @FocusState private var focusedField: Field?
 
     init(fabric: Fabric?) {
@@ -147,6 +151,14 @@ struct FabricFormView: View {
             .alert("请填写布料的长度和宽度", isPresented: $showSizeAlert) {
                 Button("好", role: .cancel) {}
             }
+            .alert("保存失败", isPresented: Binding(
+                get: { saveError != nil },
+                set: { if !$0 { saveError = nil } }
+            )) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text(saveError ?? "数据没有写入，请重试。")
+            }
             .sheet(isPresented: $showCamera) {
                 CameraPicker(
                     onImage: { image in
@@ -165,10 +177,12 @@ struct FabricFormView: View {
                     handlePicked(image)
                 }
             }
-            .onAppear {
-                if existingThumb == nil, let data = existingPhoto {
-                    existingThumb = ImageStore.thumbnail(from: data, maxSide: 600)
-                }
+            .task(id: existingPhoto) {
+                // 编辑时已有的照片只在首次进入解码一次；放后台，别在主线程解大图
+                guard existingThumb == nil, let data = existingPhoto else { return }
+                existingThumb = await Task.detached(priority: .userInitiated) {
+                    ImageStore.thumbnail(from: data, maxSide: 240)
+                }.value
             }
         }
     }
@@ -246,11 +260,9 @@ struct FabricFormView: View {
         }
     }
 
-    /// 选图后：后台跑颜色 + 花纹识别，结果回主线程填表（token 防止换图后旧结果覆盖）
+    /// 选图后：后台跑颜色 + 花纹识别，结果回主线程填表（token 防止换图后旧结果覆盖）。
+    /// 摆正 / 缩图（normalized）也放后台：相册原图可能几千万像素，在主线程解码 + 重绘会卡住整屏。
     private func handlePicked(_ raw: UIImage) {
-        let image = Self.normalized(raw)
-        guard let cg = image.cgImage else { return }
-        pickedImage = image
         detectedColor = nil
         detectedPattern = nil
         patternChips = []
@@ -260,6 +272,18 @@ struct FabricFormView: View {
         let token = analysisToken
 
         Task { @MainActor in
+            let prepared = await Task.detached(priority: .userInitiated) { () -> (UIImage, CGImage)? in
+                let image = Self.normalized(raw)
+                guard let cg = image.cgImage else { return nil }
+                return (image, cg)
+            }.value
+            guard token == analysisToken else { return }
+            guard let (image, cg) = prepared else {
+                isAnalyzing = false
+                return
+            }
+            pickedImage = image
+
             let result = await Task.detached(priority: .userInitiated) {
                 FabricAutoRecognizer.analyze(cg)
             }.value
@@ -303,8 +327,8 @@ struct FabricFormView: View {
                 if let pattern = detectedPattern, let top = pattern.top {
                     Text("· \(top.pattern.rawValue)")
                         .foregroundStyle(.secondary)
-                } else if resultFallbackPattern != nil {
-                    Text("· \(resultFallbackPattern!.rawValue)")
+                } else if let fallback = resultFallbackPattern {
+                    Text("· \(fallback.rawValue)")
                         .foregroundStyle(.secondary)
                 }
             } else {
@@ -363,59 +387,87 @@ struct FabricFormView: View {
     // MARK: - 保存
 
     private func save() {
+        guard !isSaving else { return }
+        isSaving = true
         // 先收起键盘让输入法提交未确认的字，再在下一拍读 @State
         focusedField = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            guard lengthCm > 0, widthCm > 0 else {
-                showSizeAlert = true
+            performSave()
+        }
+    }
+
+    private func performSave() {
+        // 长度 / 宽度必须是有限正数：旧版本可能把 inf 写进库，重新保存时不能原样写回去
+        guard lengthCm.isFinite, lengthCm > 0, widthCm.isFinite, widthCm > 0 else {
+            isSaving = false
+            showSizeAlert = true
+            return
+        }
+
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedColor = colorName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalColorName = trimmedColor.isEmpty ? "灰" : trimmedColor
+        // 「其他」花纹不拼进名字（「灰色其他」读着别扭），其余如「深蓝条纹」
+        let finalName = trimmedName.isEmpty
+            ? (pattern == .other ? finalColorName : finalColorName + pattern.rawValue)
+            : trimmedName
+        let finalHex = (colorHex.count == 7 && colorHex.hasPrefix("#")) ? colorHex : "#9A9A9A"
+        let finalPrice = price.isFinite ? max(0, price) : 0
+
+        // 换了新图但编码失败时不能悄悄回退到旧照片，否则用户以为换上了
+        let photo: Data?
+        if let pickedImage {
+            guard let jpeg = ImageStore.jpegData(from: pickedImage) else {
+                isSaving = false
+                saveError = "照片处理失败，请重新选择照片。"
                 return
             }
-
-            let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let trimmedColor = colorName.trimmingCharacters(in: .whitespacesAndNewlines)
-            let finalColorName = trimmedColor.isEmpty ? "灰" : trimmedColor
-            // 「其他」花纹不拼进名字（「灰色其他」读着别扭），其余如「深蓝条纹」
-            let finalName = trimmedName.isEmpty
-                ? (pattern == .other ? finalColorName : finalColorName + pattern.rawValue)
-                : trimmedName
-            let finalHex = (colorHex.count == 7 && colorHex.hasPrefix("#")) ? colorHex : "#9A9A9A"
-            let finalPrice = max(0, price)
-            let photo = pickedImage.flatMap { ImageStore.jpegData(from: $0) } ?? existingPhoto
-
-            if let fabric {
-                // 改尺寸时保持「已用面积」不变，剩余面积跟着新尺寸走
-                let usedBefore = fabric.usedAreaCm2
-                fabric.name = finalName
-                fabric.photoData = photo
-                fabric.colorHex = finalHex
-                fabric.colorName = finalColorName
-                fabric.colorCategoryValue = colorCategory
-                fabric.patternValue = pattern
-                fabric.price = finalPrice
-                fabric.lengthCm = lengthCm
-                fabric.widthCm = widthCm
-                fabric.remainingAreaCm2 = max(0, fabric.originalAreaCm2 - usedBefore)
-                fabric.notes = notes
-            } else {
-                context.insert(
-                    Fabric(
-                        name: finalName,
-                        photoData: photo,
-                        colorHex: finalHex,
-                        colorName: finalColorName,
-                        colorCategory: colorCategory,
-                        pattern: pattern,
-                        price: finalPrice,
-                        lengthCm: lengthCm,
-                        widthCm: widthCm,
-                        notes: notes
-                    )
-                )
-            }
-
-            try? context.save()
-            dismiss()
+            photo = jpeg
+        } else {
+            photo = existingPhoto
         }
+
+        if let fabric {
+            // 改尺寸时保持「已用面积」不变，剩余面积跟着新尺寸走
+            let usedBefore = fabric.usedAreaCm2
+            fabric.name = finalName
+            fabric.photoData = photo
+            fabric.colorHex = finalHex
+            fabric.colorName = finalColorName
+            fabric.colorCategoryValue = colorCategory
+            fabric.patternValue = pattern
+            fabric.price = finalPrice
+            fabric.lengthCm = lengthCm
+            fabric.widthCm = widthCm
+            fabric.remainingAreaCm2 = max(0, fabric.originalAreaCm2 - usedBefore)
+            fabric.notes = notes
+        } else {
+            context.insert(
+                Fabric(
+                    name: finalName,
+                    photoData: photo,
+                    colorHex: finalHex,
+                    colorName: finalColorName,
+                    colorCategory: colorCategory,
+                    pattern: pattern,
+                    price: finalPrice,
+                    lengthCm: lengthCm,
+                    widthCm: widthCm,
+                    notes: notes
+                )
+            )
+        }
+
+        do {
+            try context.save()
+        } catch {
+            // 保存失败时撤回这次改动（编辑 / 新插入都不会留在 context 里），保留表单让用户重试
+            context.rollback()
+            isSaving = false
+            saveError = "保存失败，请重试。"
+            return
+        }
+        dismiss()
     }
 }
 
