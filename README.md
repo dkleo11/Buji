@@ -39,6 +39,8 @@ ML 部分只包含代码；数据集、虚拟环境与训练产物不入库。
 
 App 依赖三个 Core ML 模型（FabricPatternNet、MobileClipS0Image、MobileClipS1Image），因超过 GitHub 仓库文件限制，模型源文件（`.mlpackage`）不进 git，挂在 [Release 附件](https://github.com/dkleo11/Buji/releases) `Buji-Models-<版本>.zip`。构建前解压到 `Buji/Resources/Models/` 即可。
 
+模型自 1.0.0 起未改动，1.0.1 沿用 [`Buji-Models-1.0.0.zip`](https://github.com/dkleo11/Buji/releases/download/v1.0.0/Buji-Models-1.0.0.zip)，无需重复下载新附件。
+
 ## 构建
 
 工程由 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 驱动，勿直接手改 pbxproj：
