@@ -1,9 +1,242 @@
 <!DOCTYPE html>
-<html lang="zh"><head><meta charset="utf-8"><title>Buji 布迹</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{font-family:-apple-system,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem;line-height:1.6;color:#222}
-code{background:#f4f4f4;padding:.15rem .4rem;border-radius:4px}</style></head>
-<body><h1>布迹 (Buji)</h1>
-<p>拍照识别布料颜色与花纹的 iOS 记录应用，识别完全离线。</p>
-<p>AltStore 软件源地址：<code>https://dkleo11.github.io/Buji/source.json</code></p>
-<p><a href="https://github.com/dkleo11/Buji">GitHub</a></p></body></html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>布迹 Buji — 布料记录与识别</title>
+<meta name="description" content="布迹是一款面向布料爱好者的 iOS 记录应用：拍照识别布料的颜色与花纹，管理布料、辅料与缝纫作品。完全离线。">
+<link rel="icon" href="icon.png">
+<style>
+  :root{
+    color-scheme: light;
+    --bg: #fbfaf8;
+    --card: #ffffff;
+    --ink: #1c1b19;
+    --ink-2: #55524d;
+    --ink-3: #86817a;
+    --line: #e6e2dc;
+    --line-2: #d5d0c8;
+    --accent: #a0664a;
+    --accent-soft: #f6efea;
+    --radius: 14px;
+  }
+  *{ box-sizing: border-box; }
+  html{ -webkit-text-size-adjust: 100%; }
+  body{
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+                 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: 16px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap{ max-width: 760px; margin: 0 auto; padding: 0 20px 64px; }
+
+  /* 头部 */
+  header{ padding: 48px 0 28px; border-bottom: 1px solid var(--line); }
+  .app{ display: flex; align-items: center; gap: 16px; }
+  .app img{
+    width: 64px; height: 64px; border-radius: 15px;
+    border: 1px solid var(--line); background: var(--card); flex: none;
+  }
+  h1{ font-size: 26px; line-height: 1.3; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub{ margin: 0; color: var(--ink-2); font-size: 15px; }
+  .meta{ margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill{
+    font-size: 13px; color: var(--ink-2); background: var(--card);
+    border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px;
+  }
+  .pill strong{ color: var(--accent); font-weight: 600; }
+
+  /* 区块 */
+  section{ padding: 32px 0; border-bottom: 1px solid var(--line); }
+  section:last-of-type{ border-bottom: 0; }
+  h2{
+    font-size: 19px; margin: 0 0 14px; letter-spacing: -0.005em;
+  }
+  h2 .tag{
+    font-size: 12px; font-weight: 500; color: var(--accent);
+    background: var(--accent-soft); border-radius: 6px;
+    padding: 2px 7px; margin-left: 8px; vertical-align: 2px;
+  }
+  p{ margin: 0 0 12px; color: var(--ink-2); }
+  p:last-child{ margin-bottom: 0; }
+  a{ color: var(--accent); text-decoration: none; border-bottom: 1px solid rgba(160,102,74,.28); }
+  a:hover{ border-bottom-color: var(--accent); }
+  code{
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13.5px; background: #f2efeb; border: 1px solid var(--line);
+    border-radius: 6px; padding: 1px 6px; color: var(--ink);
+    word-break: break-all;
+  }
+  ul{ margin: 0; padding-left: 1.15em; color: var(--ink-2); }
+  li{ margin-bottom: 7px; }
+  li:last-child{ margin-bottom: 0; }
+  li b, p b{ color: var(--ink); font-weight: 600; }
+
+  /* 安装步骤 */
+  ol.steps{ margin: 0; padding-left: 1.3em; color: var(--ink-2); }
+  ol.steps li{ margin-bottom: 10px; }
+  .note{
+    font-size: 14px; color: var(--ink-3); margin-top: 14px;
+    border-left: 2px solid var(--line-2); padding-left: 12px;
+  }
+
+  /* 更新条目 */
+  .changes{ display: grid; gap: 14px; }
+  .change{
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 16px 18px;
+  }
+  .change h3{
+    font-size: 16px; margin: 0 0 6px; line-height: 1.45; font-weight: 600;
+  }
+  .change p{ font-size: 15px; margin: 0; }
+
+  /* 截图 */
+  .shots{
+    display: grid; gap: 18px;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  figure{ margin: 0; }
+  figure img{
+    display: block; width: 100%; height: auto;
+    border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card);
+  }
+  figcaption{
+    font-size: 13px; color: var(--ink-3); margin-top: 7px; text-align: center;
+  }
+
+  /* 页脚 */
+  footer{ padding: 28px 0 0; border-top: 1px solid var(--line); }
+  .links{ display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; }
+  .fine{ font-size: 13px; color: var(--ink-3); margin-top: 16px; }
+
+  @media (max-width: 420px){
+    body{ font-size: 15.5px; }
+    header{ padding-top: 34px; }
+    h1{ font-size: 23px; }
+    .app img{ width: 56px; height: 56px; }
+    .shots{ grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .change{ padding: 14px 15px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="app">
+      <img src="icon.png" alt="布迹 应用图标" width="64" height="64">
+      <div>
+        <h1>布迹 Buji</h1>
+        <p class="sub">布料记录与识别 · iOS</p>
+      </div>
+    </div>
+    <div class="meta">
+      <span class="pill">当前版本 <strong>1.0.1</strong>（build 2）</span>
+      <span class="pill">iOS 17.0 或更高</span>
+      <span class="pill">完全离线</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>关于</h2>
+    <p>布迹是一款面向布料爱好者的记录应用。拍一张布料的照片，App 会认出它的颜色和花纹类型，帮你把手里有哪些布、剩多少、花多少钱、做过哪些作品都记下来。</p>
+    <p>识别在设备本地完成，不需要联网，也没有账号。你的布料记录只存在你自己的手机上。</p>
+  </section>
+
+  <section>
+    <h2>安装与更新</h2>
+    <p>布迹通过 AltStore 侧载安装（未签名版本，用你自己的 Apple ID 重签）。</p>
+    <ol class="steps">
+      <li>在 AltStore 中打开「Sources」，添加软件源地址：<br><code>https://dkleo11.github.io/Buji/source.json</code></li>
+      <li>在源内找到「布迹」，点下载安装；已安装过的话点「更新」即可升到 1.0.1。</li>
+    </ol>
+    <p class="note">通过 AltStore 安装的应用需要按 AltStore 的机制定期刷新，否则会过期无法打开。这是侧载方式的限制，与布迹本身无关。</p>
+  </section>
+
+  <section>
+    <h2>本次更新<span class="tag">1.0.1</span></h2>
+    <p>1.0.1 没有新增功能，集中修掉一批「用着用着发现不对劲」的小问题。</p>
+    <div class="changes">
+      <div class="change">
+        <h3>布料改价后，作品的历史成本不会再跟着变</h3>
+        <p>以前布涨价后，你只是改一下旧作品的标题再保存，那件作品的成本也会按新价重算。现在按保存时的单价算，改标题、改备注都不影响已经记下的成本。</p>
+      </div>
+      <div class="change">
+        <h3>打开编辑页什么都不改，数字也不会变</h3>
+        <p>以前输入框只显示两位小数，54.123456 看一眼再退出就成了 54.12。现在最多显示六位小数，没有实际修改，保存后的值和打开前完全一致。</p>
+      </div>
+      <div class="change">
+        <h3>导入备份前会先检查数字</h3>
+        <p>手改过或损坏的备份里可能带着负长度、负价格、几十位数的时长。现在导入时会先修正这些值，列表里不会再出现负的剩余面积或负成本；正常备份的条数不受影响。</p>
+      </div>
+      <div class="change">
+        <h3>本地数据打不开时，会明确告诉你</h3>
+        <p>以前遇到这种情况，App 会悄悄用一份临时空数据继续跑，列表全空、新录的内容关掉就没了。现在启动时会弹说明，提醒你这次的数据不会保存、建议先导出备份。</p>
+      </div>
+      <div class="change">
+        <h3>选完照片立刻保存不再丢图，失败提示也不再是绿勾</h3>
+        <p>以前照片还在后台处理时就点保存，新增的布料会没有照片、编辑的布料会留成旧照片；现在按刚选的这张存。另外保存或删除失败时，提示改成了红底感叹号，不会再让人误以为已经成功。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>截图</h2>
+    <div class="shots">
+      <figure>
+        <img src="screenshots/iphone-01-fabric.png" alt="布料库：以网格展示收藏的布料，含颜色与花纹标签" loading="lazy">
+        <figcaption>布料库</figcaption>
+      </figure>
+      <figure>
+        <img src="screenshots/iphone-02-detail.png" alt="布料详情：主图、状态、颜色与花纹、尺寸与价格" loading="lazy">
+        <figcaption>布料详情</figcaption>
+      </figure>
+      <figure>
+        <img src="screenshots/iphone-03-supplies.png" alt="辅料：拉链、纽扣等辅料的库存与单价" loading="lazy">
+        <figcaption>辅料</figcaption>
+      </figure>
+      <figure>
+        <img src="screenshots/iphone-04-works.png" alt="作品：每件作品用了哪块布、用量与成本" loading="lazy">
+        <figcaption>作品</figcaption>
+      </figure>
+      <figure>
+        <img src="screenshots/iphone-05-cost.png" alt="成本表单：记录布料用量与辅料成本" loading="lazy">
+        <figcaption>成本表单</figcaption>
+      </figure>
+      <figure>
+        <img src="screenshots/iphone-06-settings.png" alt="设置：外观、应用图标与数据管理" loading="lazy">
+        <figcaption>设置</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>主要功能</h2>
+    <ul>
+      <li><b>布料识别</b>：拍照或从相册选图，自动识别颜色（带中文色名）与花纹类型，离线完成。</li>
+      <li><b>布料库</b>：记录尺寸、单价、剩余面积，支持筛选、搜索与自定义排序，可标记废弃。</li>
+      <li><b>辅料管理</b>：拉链、纽扣、衬布等辅料的库存与单价。</li>
+      <li><b>作品记录</b>：每件作品用了哪几块布、多少用量，自动汇总布料与辅料成本。</li>
+      <li><b>数据管理</b>：本地导出与导入备份，换手机或重装后可恢复。</li>
+      <li><b>外观</b>：深浅色模式与备选应用图标切换。</li>
+    </ul>
+  </section>
+
+  <footer>
+    <div class="links">
+      <a href="https://github.com/dkleo11/Buji/releases">更新历史</a>
+      <a href="https://github.com/dkleo11/Buji">GitHub 仓库</a>
+      <a href="https://github.com/dkleo11/Buji/issues">问题反馈</a>
+    </div>
+    <p class="fine">版本 1.0.1（build 2）· 需要 iOS 17.0 或更高版本 · 不含任何统计或第三方网络请求，数据仅存储在设备本地。</p>
+  </footer>
+
+</div>
+</body>
+</html>
