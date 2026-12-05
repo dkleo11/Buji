@@ -97,7 +97,11 @@ struct FabricHomeView: View {
             }
             // 库里的布料增删（比如去设置页清空）时退出编辑态，避免排序列表还拿着已删除的对象
             .onChange(of: fabrics.count) { _, _ in
-                if isReordering { isReordering = false }
+                if isReordering {
+                    isReordering = false
+                    // 快照里全是 Fabric 引用，留着会一直持有（可能已删除的）对象
+                    reorderItems = []
+                }
             }
             .navigationTitle("布料")
             .toolbar {
@@ -158,7 +162,12 @@ struct FabricHomeView: View {
 
     /// 筛选或搜索生效时看到的只是子集，不允许编辑排序
     private var reorderBlocked: Bool {
-        !filter.isEmpty || !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !filter.isEmpty || hasSearchText
+    }
+
+    /// 搜索框里有非空白内容。判断和 orderedFabrics 一致：只输空格不算在搜索
+    private var hasSearchText: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// 「编辑」进入拖动排序；编辑态变成 accent 底白字的「完成」，只是退出编辑态，顺序早已保存
@@ -396,7 +405,7 @@ struct FabricHomeView: View {
     @ViewBuilder
     private var emptyState: some View {
         if mode == .all {
-            if filter.isEmpty && searchText.isEmpty {
+            if filter.isEmpty && !hasSearchText {
                 EmptyStateView(
                     icon: "plus.square",
                     title: "还没有布料",
@@ -421,7 +430,7 @@ struct FabricHomeView: View {
                     }
                 }
             }
-        } else if searchText.isEmpty && activeChip == nil {
+        } else if !hasSearchText && activeChip == nil {
             EmptyStateView(
                 icon: "plus.square",
                 title: "还没有布料",

@@ -32,6 +32,7 @@ struct FabricReorderList: View {
 
     /// 不提供 onDelete，编辑态只会出现拖动手柄，不会出现删除控件
     private func move(from source: IndexSet, to destination: Int) {
+        let before = items
         items.move(fromOffsets: source, toOffset: destination)
         for (index, fabric) in items.enumerated() {
             fabric.sortOrder = index
@@ -40,6 +41,9 @@ struct FabricReorderList: View {
             try context.save()
         } catch {
             context.rollback()
+            // rollback 只把 sortOrder 恢复成移动前的值，@Binding 的快照仍是拖动后的顺序：
+            // 不同步回来的话界面显示的顺序和库里不一致（退出编辑再进来会「跳回原位」）
+            items = before
         }
     }
 }

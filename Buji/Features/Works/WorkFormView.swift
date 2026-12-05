@@ -75,6 +75,8 @@ struct WorkFormView: View {
     @State private var isSaving = false
     /// 保存失败时告诉用户，而不是静默收起表单丢内容
     @State private var saveError: String?
+    /// 选图后解码 / 压缩失败：明确提示，而不是让「选择照片」看起来没反应
+    @State private var photoError: String?
 
     @FocusState private var focusedField: Field?
 
@@ -134,7 +136,12 @@ struct WorkFormView: View {
     }
 
     private func availableQuantity(for supplyID: UUID) -> Double {
-        (supply(for: supplyID)?.stockQuantity ?? 0) + quantityAlreadyUsed(supplyID)
+        // 旧版本 / 手改备份可能把 NaN / inf / 负数写进库存，非有限值按 0，别让它污染「超库存」提示
+        let stock = supply(for: supplyID)?.stockQuantity ?? 0
+        let base = stock.isFinite ? max(0, stock) : 0
+        let returned = quantityAlreadyUsed(supplyID)
+        let value = base + (returned.isFinite ? max(0, returned) : 0)
+        return value.isFinite ? value : 0
     }
 
     /// 选布弹窗只列可用且还有剩余的布。编辑时本作品正在用的布始终可选：
@@ -156,7 +163,13 @@ struct WorkFormView: View {
         fabric(for: draft.fabricID)?.name ?? originalFabricUsage(draft)?.fabricName ?? "已删除的布料"
     }
     private func pricePerCm2(_ draft: FabricDraft) -> Double {
-        fabric(for: draft.fabricID)?.pricePerCm2 ?? originalFabricUsage(draft)?.pricePerCm2 ?? 0
+        // 编辑已有作品时沿用保存时的价格快照：布料之后改价不该改写历史作品成本。
+        // 同一块布的所有草稿共用该作品的第一条快照价，保证行间一致；新增的布才用当前价。
+        if let original = work?.fabricUsages.first(where: { $0.fabricID == draft.fabricID }) {
+            return original.pricePerCm2.isFinite ? max(0, original.pricePerCm2) : 0
+        }
+        let current = fabric(for: draft.fabricID)?.pricePerCm2 ?? 0
+        return current.isFinite ? max(0, current) : 0
     }
     private func supplyName(_ draft: SupplyDraft) -> String {
         supply(for: draft.supplyID)?.name ?? originalSupplyUsage(draft)?.supplyName ?? "已删除的辅料"
@@ -261,6 +274,14 @@ struct WorkFormView: View {
             } message: {
                 Text(saveError ?? "数据没有写入，请重试。")
             }
+            .alert("照片处理失败", isPresented: Binding(
+                get: { photoError != nil },
+                set: { if !$0 { photoError = nil } }
+            )) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text(photoError ?? "")
+            }
             .sheet(isPresented: $showFabricPicker) {
                 FabricPickerSheet(
                     fabrics: fabrics.filter { isSelectable($0) },
@@ -281,11 +302,21 @@ struct WorkFormView: View {
                 guard let item else { return }
                 Task { @MainActor in
                     defer { photoItem = nil }
-                    if let data = try? await item.loadTransferable(type: Data.self),
-                       let image = UIImage(data: data),
-                       let jpeg = ImageStore.jpegData(from: image) {
-                        photoData = jpeg
+                    guard let data = try? await item.loadTransferable(type: Data.self) else {
+                        photoError = "照片读取失败，请重新选择。"
+                        return
                     }
+                    // 相册原图动辄几千万像素：解码 + 摆正 + 缩到 1200 都放后台，
+                    // 在主线程做会卡住整屏、内存峰值也高（与布料表单同一处理）
+                    let jpeg = await Task.detached(priority: .userInitiated) { () -> Data? in
+                        guard let image = UIImage(data: data) else { return nil }
+                        return ImageStore.jpegData(from: image)
+                    }.value
+                    guard let jpeg else {
+                        photoError = "照片处理失败，请重新选择。"
+                        return
+                    }
+                    photoData = jpeg
                 }
             }
         }
@@ -337,6 +368,10 @@ struct WorkFormView: View {
         }
     }
 
+    /// 制作时长上限：按 100 年算（分钟）。与导入清洗同一口径，
+    /// 挡住「时长框连打一串 9」存成 Int.max 后在列表合计 / 布局上出怪相
+    private static let maxDurationMinutes = 60 * 24 * 365 * 100
+
     /// 合成总分钟数（小时、分钟各自的小数按整数截断，负数 / NaN / inf 按 0）。
     /// 不能直接写 Int(durationHours)：数字键盘连打 20 个 9 时 Double 超出 Int 范围会直接崩溃，
     /// Int(hours) * 60 在小时数很大时也会整数溢出；所以先在 Double 里截断、合成，再安全转 Int。
@@ -345,8 +380,8 @@ struct WorkFormView: View {
         let m = durationMinutesPart.isFinite ? max(0, durationMinutesPart).rounded(.towardZero) : 0
         let total = h * 60 + m
         // Double(Int.max) 向上取整到 2^63，用 < 才能保证 Int(total) 不陷阱
-        guard total.isFinite, total < Double(Int.max) else { return .max }
-        return Int(total)
+        guard total.isFinite, total < Double(Int.max) else { return Self.maxDurationMinutes }
+        return min(Int(total), Self.maxDurationMinutes)
     }
 
     @ViewBuilder
@@ -561,12 +596,15 @@ struct WorkFormView: View {
         supplyDrafts.map { draft in
             // 外接键盘能输入负数 / inf：数量无意义，按 0 记，避免成本为负、库存反向增加
             let quantity = draft.quantity.isFinite ? max(0, draft.quantity) : 0
+            // 单价同理：历史库 / 手改备份里的非有限值不能让整件作品成本变成 NaN
+            let rawPrice = supplyPrice(draft)
+            let unitPrice = rawPrice.isFinite ? max(0, rawPrice) : 0
             return SupplyUsage(
                 supplyID: draft.supplyID,
                 supplyName: supplyName(draft),
                 unit: supplyUnit(draft),
                 quantity: quantity,
-                unitPrice: supplyPrice(draft)
+                unitPrice: unitPrice
             )
         }
     }

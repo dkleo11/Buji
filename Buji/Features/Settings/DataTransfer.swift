@@ -85,6 +85,13 @@ struct FabricDTO: Codable {
 
     /// 新建一个尚未插入 context 的 Fabric
     func makeModel() -> Fabric {
+        // 导入是外部输入边界：手改 / 损坏的备份可能带负数或超大数（JSON 不允许 NaN/inf，但负数可以）。
+        // 落库前统一夹到合理范围，避免负剩余面积、负价格污染列表、成本与筛选。
+        let safeLength = safeNonNegative(lengthCm)
+        let safeWidth = safeNonNegative(widthCm)
+        let rawArea = safeLength * safeWidth
+        let safeArea = rawArea.isFinite ? rawArea : 0
+        let safeRemaining = min(safeNonNegative(remainingAreaCm2), safeArea)
         let fabric = Fabric(
             id: id,
             name: name,
@@ -93,10 +100,10 @@ struct FabricDTO: Codable {
             colorName: colorName,
             colorCategory: FabricColorCategory(rawValue: colorCategory) ?? .gray,
             pattern: FabricPattern(rawValue: pattern) ?? .other,
-            price: price,
-            lengthCm: lengthCm,
-            widthCm: widthCm,
-            remainingAreaCm2: remainingAreaCm2,
+            price: safeNonNegative(price),
+            lengthCm: safeLength,
+            widthCm: safeWidth,
+            remainingAreaCm2: safeRemaining,
             isDiscarded: isDiscarded,
             notes: notes,
             createdAt: createdAt,
@@ -133,8 +140,8 @@ struct SupplyDTO: Codable {
             id: id,
             name: name,
             unit: SupplyUnit(rawValue: unit) ?? .piece,
-            unitPrice: unitPrice,
-            stockQuantity: stockQuantity,
+            unitPrice: safeNonNegative(unitPrice),
+            stockQuantity: safeNonNegative(stockQuantity),
             notes: notes,
             createdAt: createdAt
         )
@@ -184,14 +191,45 @@ struct WorkDTO: Codable {
             id: id,
             title: title,
             madeAt: madeAt,
-            durationMinutes: durationMinutes,
+            // 负时长 / 超大时长（Int.max）会让列表合计与「用时」显示异常，导入时夹到合理范围
+            durationMinutes: safeDurationMinutes(durationMinutes),
             photoData: photoData,
             notes: notes,
-            fabricUsages: fabricUsages,
-            supplyUsages: supplyUsages,
+            fabricUsages: fabricUsages.map { sanitizedUsage($0) },
+            supplyUsages: supplyUsages.map { sanitizedUsage($0) },
             createdAt: createdAt
         )
     }
+}
+
+// MARK: - 导入数值清洗
+
+/// 非有限 / 负数一律按 0：备份可能被手改，或由旧版本写出过脏数据
+private func safeNonNegative(_ value: Double) -> Double {
+    value.isFinite ? max(0, value) : 0
+}
+
+/// 制作时长上限按 100 年算（分钟），只为挡住 Int.max 这类会撑破合计与布局的存值
+private func safeDurationMinutes(_ minutes: Int) -> Int {
+    min(max(0, minutes), 60 * 24 * 365 * 100)
+}
+
+private func sanitizedUsage(_ usage: FabricUsage) -> FabricUsage {
+    var usage = usage
+    usage.areaCm2 = safeNonNegative(usage.areaCm2)
+    usage.lengthCm = usage.lengthCm.map(safeNonNegative)
+    usage.widthCm = usage.widthCm.map(safeNonNegative)
+    usage.pricePerCm2 = safeNonNegative(usage.pricePerCm2)
+    // 不废弃的行不该带废弃面积；废弃面积也不该是负数 / 非有限值
+    usage.discardedAreaCm2 = usage.discardRemaining ? safeNonNegative(usage.discardedAreaCm2) : 0
+    return usage
+}
+
+private func sanitizedUsage(_ usage: SupplyUsage) -> SupplyUsage {
+    var usage = usage
+    usage.quantity = safeNonNegative(usage.quantity)
+    usage.unitPrice = safeNonNegative(usage.unitPrice)
+    return usage
 }
 
 // MARK: - ShareLink 条目

@@ -26,6 +26,9 @@ struct FabricFormView: View {
 
     /// 新选的照片（拍照 / 相册），保存时压成 JPEG 存库
     @State private var pickedImage: UIImage?
+    /// 刚选中的原图。摆正 / 缩图在后台跑完前 `pickedImage` 还是 nil，
+    /// 这段窗口里用户就点保存的话要用它压 JPEG——否则会悄悄存成旧图（新增时干脆没图）
+    @State private var pendingPhoto: UIImage?
     /// 编辑时已有的照片；没换图就一直沿用
     @State private var existingPhoto: Data?
     @State private var existingThumb: UIImage?
@@ -124,7 +127,7 @@ struct FabricFormView: View {
                     LabeledContent("长度") { DecimalField(title: "", value: $lengthCm, unit: "cm") }
                     LabeledContent("宽度") { DecimalField(title: "", value: $widthCm, unit: "cm") }
                     LabeledContent("价格") { DecimalField(title: "", value: $price, unit: "¥") }
-                    if lengthCm > 0 && widthCm > 0 {
+                    if lengthCm > 0 && widthCm > 0 && (lengthCm * widthCm).isFinite {
                         let area = lengthCm * widthCm
                         Text("面积 \(Fmt.number(area, maxDigits: 0)) cm² ≈ \(Fmt.pricePerM2(price / area))")
                             .font(.footnote)
@@ -249,8 +252,12 @@ struct FabricFormView: View {
     }
 
     /// 统一成正向、长边 ≤ 1200 的图（相机照片常带旋转方向）
-    private static func normalized(_ image: UIImage) -> UIImage {
+    /// `nonisolated`：这个函数只做 CoreGraphics 重绘，会被 `Task.detached` 在后台调用，
+    /// 不加的话在 Swift 6 语言模式下是「MainActor 隔离方法被后台调用」的编译错误
+    nonisolated private static func normalized(_ image: UIImage) -> UIImage {
         let img = ImageStore.downscaled(image, maxSide: 1200)
+        // 尺寸为 0 的图交给 UIGraphicsImageRenderer 会直接断言崩溃，原样返回让上层走「没图」分支
+        guard img.size.width > 0, img.size.height > 0 else { return img }
         guard img.imageOrientation != .up else { return img }
         let format = UIGraphicsImageRendererFormat.default()
         format.scale = 1
@@ -263,6 +270,8 @@ struct FabricFormView: View {
     /// 选图后：后台跑颜色 + 花纹识别，结果回主线程填表（token 防止换图后旧结果覆盖）。
     /// 摆正 / 缩图（normalized）也放后台：相册原图可能几千万像素，在主线程解码 + 重绘会卡住整屏。
     private func handlePicked(_ raw: UIImage) {
+        // 先记下原图：后台摆正 / 识别要跑几百毫秒，这期间用户可能已经点了保存
+        pendingPhoto = raw
         detectedColor = nil
         detectedPattern = nil
         patternChips = []
@@ -364,7 +373,7 @@ struct FabricFormView: View {
                     .font(.caption)
                 Text(candidate.pattern.rawValue)
                 // 校准器 softmax 偏尖，<1% 的别写成 0%
-                Text(candidate.probability < 0.01 ? "<1%" : "\(Int((candidate.probability * 100).rounded()))%")
+                Text(percentText(candidate.probability))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -384,6 +393,13 @@ struct FabricFormView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    /// 概率百分比文案。softmax 正常只输出 0~1，但模型/校准器万一给出 NaN、inf，
+    /// `Int((p * 100).rounded())` 会直接 trap 崩溃，这里先夹成有限值
+    private func percentText(_ p: Double) -> String {
+        let pct = p.isFinite ? min(max(p, 0), 1) * 100 : 0
+        return pct < 1 ? "<1%" : "\(Int(pct.rounded()))%"
+    }
+
     // MARK: - 保存
 
     private func save() {
@@ -397,8 +413,12 @@ struct FabricFormView: View {
     }
 
     private func performSave() {
-        // 长度 / 宽度必须是有限正数：旧版本可能把 inf 写进库，重新保存时不能原样写回去
-        guard lengthCm.isFinite, lengthCm > 0, widthCm.isFinite, widthCm > 0 else {
+        // 长度 / 宽度必须是有限正数：旧版本可能把 inf 写进库，重新保存时不能原样写回去。
+        // 乘积也要有限——粘贴「1e155」这种输入时两个有限数相乘会溢出成 inf，
+        // 之后 remainingAreaCm2 = inf、usedAreaCm2 变 NaN、剩余价值算成 NaN。
+        let area = lengthCm * widthCm
+        guard lengthCm.isFinite, lengthCm > 0, widthCm.isFinite, widthCm > 0,
+              area.isFinite, area > 0 else {
             isSaving = false
             showSizeAlert = true
             return
@@ -418,6 +438,15 @@ struct FabricFormView: View {
         let photo: Data?
         if let pickedImage {
             guard let jpeg = ImageStore.jpegData(from: pickedImage) else {
+                isSaving = false
+                saveError = "照片处理失败，请重新选择照片。"
+                return
+            }
+            photo = jpeg
+        } else if let pendingPhoto {
+            // 选过新图、但后台摆正 / 识别还没跑完就点了保存：用刚选的原图压 JPEG。
+            // 这里绝不能落到 existingPhoto —— 那会把旧照片当新照片存下去
+            guard let jpeg = ImageStore.jpegData(from: pendingPhoto) else {
                 isSaving = false
                 saveError = "照片处理失败，请重新选择照片。"
                 return

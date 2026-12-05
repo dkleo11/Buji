@@ -15,12 +15,34 @@ struct FabricDetailView: View {
     @State private var showDiscardDialog = false
     @State private var showDeleteDialog = false
     @State private var toast: String?
+    /// 失败提示必须配红色感叹号，绿底对勾会让用户以为操作成功了
+    @State private var toastStyle: ToastStyle = .success
 
     private var works: [Work] {
         allWorks.filter { $0.fabricUsages.contains { $0.fabricID == fabric.id } }
     }
 
     var body: some View {
+        Group {
+            if isDetached {
+                // 这块布已经在别处被删掉了（设置页「清空布料」，或删除后 0.4 秒延迟窗口内又被点开）。
+                // 已删除的 SwiftData 对象只能读出陈旧快照、写回也会被静默丢弃，继续显示会误导用户：
+                // 这里只渲染占位并立刻退回列表。
+                Color.clear
+                    .onAppear { dismiss() }
+            } else {
+                content
+            }
+        }
+    }
+
+    /// 布料是否已不在库里：`isDeleted` 覆盖「删除还没保存」的瞬间，
+    /// `modelContext == nil` 覆盖「已删除并已保存」（SwiftData 保存后会把上下文引用置空）
+    private var isDetached: Bool {
+        fabric.isDeleted || fabric.modelContext == nil
+    }
+
+    private var content: some View {
         List {
             Section {
                 hero
@@ -116,7 +138,7 @@ struct FabricDetailView: View {
         } message: {
             Text("删除后无法恢复。作品里已经记下的用量不受影响。")
         }
-        .successToast($toast)
+        .toast($toast, style: toastStyle)
         .task(id: fabric.photoData) {
             guard let data = fabric.photoData else {
                 heroImage = nil
@@ -151,7 +173,8 @@ struct FabricDetailView: View {
             Text("状态")
             Spacer()
             if fabric.isDiscarded {
-                Text("已废弃 · \(Fmt.date(fabric.discardedAt ?? Date()))")
+                // 旧备份 / 早期版本可能只有 isDiscarded、没有 discardedAt：不编造当天日期
+                Text(fabric.discardedAt.map { "已废弃 · \(Fmt.date($0))" } ?? "已废弃")
                     .foregroundStyle(.secondary)
             } else {
                 Text("可用")
@@ -209,9 +232,11 @@ struct FabricDetailView: View {
     private func persist(_ successMessage: String) {
         do {
             try context.save()
+            toastStyle = .success
             toast = successMessage
         } catch {
             context.rollback()
+            toastStyle = .failure
             toast = "操作失败，请重试"
         }
     }

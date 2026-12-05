@@ -4,7 +4,11 @@ import SwiftUI
 struct RootTabView: View {
     enum Tab: Hashable { case fabric, supplies, works, settings }
 
+    /// 磁盘库打不开、本次使用内存库时由 App 传入说明；正常为 nil
+    var storageWarning: String? = nil
+
     @State private var selection: Tab = .fabric
+    @State private var showStorageWarning = false
 
     var body: some View {
         TabView(selection: $selection) {
@@ -25,5 +29,13 @@ struct RootTabView: View {
                 .tag(Tab.settings)
         }
         .tint(Theme.accent)
+        .onAppear {
+            if storageWarning != nil { showStorageWarning = true }
+        }
+        .alert("无法打开数据库", isPresented: $showStorageWarning) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(storageWarning ?? "")
+        }
     }
 }

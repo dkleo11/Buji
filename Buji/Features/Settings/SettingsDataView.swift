@@ -15,6 +15,8 @@ struct SettingsDataView: View {
     @Query private var supplies: [Supply]
     @Query private var works: [Work]
     @State private var toast: String?
+    /// 失败提示用红色，绿底对勾会让人以为清空成功了
+    @State private var toastStyle: ToastStyle = .success
     @State private var confirm: ClearTarget?
 
     var body: some View {
@@ -38,7 +40,7 @@ struct SettingsDataView: View {
             }
         }
         .navigationTitle("数据管理")
-        .successToast($toast)
+        .toast($toast, style: toastStyle)
     }
 
     private func clearRow(_ title: String, detail: String, target: ClearTarget) -> some View {
@@ -85,10 +87,12 @@ struct SettingsDataView: View {
         }
         do {
             try context.save()
+            toastStyle = .success
             toast = "已清空\(target.rawValue)"
         } catch {
             // 没写进库就撤回内存里的删除，别让半截状态留在 context 里被下一次 save 写进库
             context.rollback()
+            toastStyle = .failure
             toast = "清空失败，请重试"
         }
     }

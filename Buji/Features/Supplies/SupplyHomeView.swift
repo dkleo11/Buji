@@ -11,6 +11,8 @@ struct SupplyHomeView: View {
     @State private var editingSupply: Supply?
     @State private var pendingDelete: Supply?
     @State private var toast: String?
+    /// 失败提示用红色，绿底对勾会让人以为清空成功了
+    @State private var toastStyle: ToastStyle = .success
 
     private var meterSupplies: [Supply] { supplies.filter { $0.unitValue == .meter } }
     private var pieceSupplies: [Supply] { supplies.filter { $0.unitValue == .piece } }
@@ -55,7 +57,7 @@ struct SupplyHomeView: View {
             .sheet(item: $editingSupply) { supply in
                 SupplyFormView(supply: supply)
             }
-            .successToast($toast)
+            .toast($toast, style: toastStyle)
         }
     }
 
@@ -146,10 +148,12 @@ struct SupplyHomeView: View {
         context.delete(supply)
         do {
             try context.save()
+            toastStyle = .success
             toast = "已删除「\(name)」"
         } catch {
             // 删除没写进库就撤回，别让已删对象留在 context 里被下一次 save 写盘
             context.rollback()
+            toastStyle = .failure
             toast = "删除失败，请重试"
         }
     }

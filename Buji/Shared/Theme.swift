@@ -63,8 +63,26 @@ enum Fmt {
         return f
     }()
 
+    /// 输入框回显用：最多 6 位小数、不带千分位。
+    /// 只保留 2 位会让「打开表单没做任何修改」也把 54.123456 悄悄截成 54.12 写回库里。
+    private static let preciseFormatter: NumberFormatter = {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.locale = Locale(identifier: "zh_CN")
+        f.minimumFractionDigits = 0
+        f.maximumFractionDigits = 6
+        f.usesGroupingSeparator = false
+        return f
+    }()
+
     /// ¥12.5 —— 最多两位小数，去掉多余的 0
     static func money(_ v: Double) -> String { "¥" + number(v) }
+
+    /// 表单输入框回显：最多 6 位小数，避免把绑定值截断后回写
+    static func precise(_ v: Double) -> String {
+        if v.isNaN || v.isInfinite { return "0" }
+        return preciseFormatter.string(from: NSNumber(value: v)) ?? "0"
+    }
 
     static func number(_ v: Double, maxDigits: Int = 2) -> String {
         if v.isNaN || v.isInfinite { return "0" }
@@ -97,8 +115,10 @@ enum Fmt {
     }
 
     /// 制作时长：90 → "1 小时 30 分"，45 → "45 分钟"，3 小时 → "3 小时"；0 → nil（未记录）
+    /// 超过 1 年按「超过 1 年」显示：时长框输入过长数字会存成极大值，不该把整行布局撑破
     static func duration(_ minutes: Int) -> String? {
         guard minutes > 0 else { return nil }
+        if minutes > 60 * 24 * 365 { return "超过 1 年" }
         let h = minutes / 60
         let m = minutes % 60
         if h > 0 && m > 0 { return "\(h) 小时 \(m) 分" }
