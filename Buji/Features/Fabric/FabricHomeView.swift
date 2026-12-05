@@ -82,6 +82,10 @@ struct FabricHomeView: View {
                     .padding(.bottom, 8)
 
                 content(list)
+                    // 空库时 content 是一个固定高度的提示视图（不像 ScrollView / List 那样会吃掉剩余空间），
+                    // 不加这层 frame 的话整个 VStack 会缩成内容高度、被导航容器居中，
+                    // 搜索栏和分段控件之间就会空出一大段。让内容区占满剩余高度，顶部工具区才会贴着搜索栏。
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .animation(.easeInOut(duration: 0.2), value: filter)
             // 离开「全部布料」页或排序方式不再是自定义时自动退出编辑态（顺序已存进 sortOrder，不会丢）
