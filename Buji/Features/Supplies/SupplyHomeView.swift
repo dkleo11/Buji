@@ -90,6 +90,24 @@ struct SupplyHomeView: View {
             }
         }
         .listStyle(.insetGrouped)
+        // 确认框必须挂在 List 外层：挂在行内时，左滑动作结束会重建/回收那一行，
+        // 行上的 confirmationDialog 失去宿主，isPresented 被复位，弹窗就「闪一下」消失。
+        .confirmationDialog(
+            "删除「\(pendingDelete?.name ?? "")」？",
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingDelete
+        ) { supply in
+            Button("删除", role: .destructive) {
+                delete(supply)
+            }
+            Button("取消", role: .cancel) {}
+        } message: { _ in
+            Text("删除后无法恢复。作品里记过的辅料成本是快照，不受影响。")
+        }
     }
 
     private func supplyRow(_ supply: Supply) -> some View {
@@ -117,21 +135,6 @@ struct SupplyHomeView: View {
             } label: {
                 Label("删除", systemImage: "trash")
             }
-        }
-        // 挂在这一行上（而不是挂在整个 List 上），确认框才会对着被删的那一行弹出
-        .confirmationDialog(
-            "删除「\(supply.name)」？",
-            isPresented: Binding(
-                get: { pendingDelete?.id == supply.id },
-                set: { if !$0 { pendingDelete = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            Button("删除", role: .destructive) {
-                delete(supply)
-            }
-        } message: {
-            Text("删除后无法恢复。作品里记过的辅料成本是快照，不受影响。")
         }
     }
 
