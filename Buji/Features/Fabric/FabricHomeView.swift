@@ -398,7 +398,7 @@ struct FabricHomeView: View {
         if mode == .all {
             if filter.isEmpty && searchText.isEmpty {
                 EmptyStateView(
-                    icon: "square.stack.3d.up",
+                    icon: "plus.square",
                     title: "还没有布料",
                     message: "点右上角 + 拍一张布料照片，自动识别颜色和花纹"
                 )
@@ -423,7 +423,7 @@ struct FabricHomeView: View {
             }
         } else if searchText.isEmpty && activeChip == nil {
             EmptyStateView(
-                icon: "square.stack.3d.up",
+                icon: "plus.square",
                 title: "还没有布料",
                 message: "点右上角 + 拍一张布料照片，自动识别颜色和花纹"
             )
