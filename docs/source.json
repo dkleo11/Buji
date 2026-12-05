@@ -9,6 +9,18 @@
   "featuredApps": [
     "com.leo.buji"
   ],
+  "news": [
+    {
+      "title": "布迹 1.0.1：成本不再被改价改写",
+      "identifier": "buji-1.0.1-release",
+      "caption": "编辑作品时沿用保存时的布料单价；表单不再四舍五入你的数字；选完照片立刻保存也不会丢图。",
+      "date": "2026-12-05T03:40:00Z",
+      "tintColor": "#A0664A",
+      "notify": true,
+      "appID": "com.leo.buji",
+      "url": "https://github.com/dkleo11/Buji/releases/tag/v1.0.1"
+    }
+  ],
   "apps": [
     {
       "name": "布迹",
@@ -21,36 +33,12 @@
       "category": "lifestyle",
       "screenshots": {
         "iphone": [
-          {
-            "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-01-fabric.png",
-            "width": 1206,
-            "height": 2622
-          },
-          {
-            "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-02-detail.png",
-            "width": 1206,
-            "height": 2622
-          },
-          {
-            "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-03-supplies.png",
-            "width": 1206,
-            "height": 2622
-          },
-          {
-            "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-04-works.png",
-            "width": 1206,
-            "height": 2622
-          },
-          {
-            "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-05-cost.png",
-            "width": 1206,
-            "height": 2622
-          },
-          {
-            "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-06-settings.png",
-            "width": 1206,
-            "height": 2622
-          }
+          { "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-01-fabric.png", "width": 1206, "height": 2622 },
+          { "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-02-detail.png", "width": 1206, "height": 2622 },
+          { "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-03-supplies.png", "width": 1206, "height": 2622 },
+          { "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-04-works.png", "width": 1206, "height": 2622 },
+          { "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-05-cost.png", "width": 1206, "height": 2622 },
+          { "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-06-settings.png", "width": 1206, "height": 2622 }
         ]
       },
       "appPermissions": {
@@ -61,6 +49,15 @@
         }
       },
       "versions": [
+        {
+          "version": "1.0.1",
+          "buildVersion": "2",
+          "date": "2026-12-05T03:40:00Z",
+          "downloadURL": "https://github.com/dkleo11/Buji/releases/download/v1.0.1/Buji-1.0.1.ipa",
+          "size": 221731773,
+          "localizedDescription": "稳定性更新：编辑作品时按保存时的布料单价计算成本，不再被之后的改价影响；编辑表单不再把你的数字四舍五入；导入备份会过滤掉异常数值；数据库异常时给出明确提示；失败提示改为红色；选完照片立刻保存不再丢图。",
+          "minOSVersion": "17.0"
+        },
         {
           "version": "1.0.0",
           "buildVersion": "1",
