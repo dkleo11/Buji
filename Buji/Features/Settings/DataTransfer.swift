@@ -229,6 +229,10 @@ private func sanitizedUsage(_ usage: SupplyUsage) -> SupplyUsage {
     var usage = usage
     usage.quantity = safeNonNegative(usage.quantity)
     usage.unitPrice = safeNonNegative(usage.unitPrice)
+    // 实际扣减量不能超过用量（手改备份可能写成负数或超大值，删除作品时会按它回滚库存）
+    if let deducted = usage.deductedQuantity {
+        usage.deductedQuantity = min(safeNonNegative(deducted), usage.quantity)
+    }
     return usage
 }
 

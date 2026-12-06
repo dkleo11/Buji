@@ -217,15 +217,25 @@ struct FabricDetailView: View {
     // MARK: - 操作
 
     private func discard() {
+        // 0.4 秒删除窗口内又点开同一张卡时，菜单可能落到已删对象上：
+        // 写已删对象的属性会被静默丢弃，iOS 17 上还可能因 invalidated model instance 闪退
+        guard !isDetached else { return reportDeleted() }
         fabric.isDiscarded = true
         fabric.discardedAt = Date()
         persist("已废弃「\(fabric.name)」")
     }
 
     private func restore() {
+        guard !isDetached else { return reportDeleted() }
         fabric.isDiscarded = false
         fabric.discardedAt = nil
         persist("已恢复为可用")
+    }
+
+    /// 已删对象不再写入；失败提示尽力而为（视图通常会立刻退回列表）
+    private func reportDeleted() {
+        toastStyle = .failure
+        toast = "这块布料已经被删除"
     }
 
     /// 保存失败时 rollback 并如实提示；不能先报「已废弃」再悄悄丢掉写入
@@ -245,6 +255,9 @@ struct FabricDetailView: View {
     private func deleteFabric() {
         dismiss()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            // 这 0.4 秒里对象可能已被另一条路径删掉（重复点删除 / 别处清空）：
+            // 对已删对象再 delete 没有意义，跳过
+            guard !fabric.isDeleted, fabric.modelContext != nil else { return }
             context.delete(fabric)
             do {
                 try context.save()

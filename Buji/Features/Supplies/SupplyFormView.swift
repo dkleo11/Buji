@@ -21,6 +21,8 @@ struct SupplyFormView: View {
     @State private var isSaving = false
     /// 保存失败时告诉用户，而不是静默收起表单丢内容
     @State private var saveError: String?
+    /// 点了「取消」后 0.05s 的延时会照常触发 performSave —— 用它挡住「取消却保存了」
+    @State private var cancelled = false
 
     private enum Field { case name, notes }
 
@@ -69,7 +71,10 @@ struct SupplyFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button("取消") {
+                        cancelled = true
+                        dismiss()
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存", action: save)
@@ -97,6 +102,7 @@ struct SupplyFormView: View {
         // 先收起键盘，让输入法把还没提交的字写进 @State，再读
         focusedField = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            guard !cancelled else { return }
             performSave()
         }
     }

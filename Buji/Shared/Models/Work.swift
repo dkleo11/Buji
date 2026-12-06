@@ -19,10 +19,18 @@ struct FabricUsage: Codable, Identifiable, Hashable {
     var discardedAreaCm2: Double
 
     /// 本次实际用掉面积的成本
-    var usageCost: Double { areaCm2 * pricePerCm2 }
+    var usageCost: Double {
+        let area = areaCm2.isFinite ? max(0, areaCm2) : 0
+        let price = pricePerCm2.isFinite ? max(0, pricePerCm2) : 0
+        return area * price
+    }
 
     /// 废弃碎布的成本
-    var discardCost: Double { discardedAreaCm2 * pricePerCm2 }
+    var discardCost: Double {
+        let area = discardedAreaCm2.isFinite ? max(0, discardedAreaCm2) : 0
+        let price = pricePerCm2.isFinite ? max(0, pricePerCm2) : 0
+        return area * price
+    }
 
     var totalCost: Double { usageCost + discardCost }
 
@@ -43,8 +51,15 @@ struct SupplyUsage: Codable, Identifiable, Hashable {
     var unit: String
     var quantity: Double
     var unitPrice: Double
+    /// 保存时实际从库存扣掉的量：用量超过库存时只扣现有库存（quantity 仍记用户填的用量、成本按它算）。
+    /// 旧数据没有这个字段（nil），回滚按 quantity 处理。
+    var deductedQuantity: Double? = nil
 
-    var cost: Double { quantity * unitPrice }
+    var cost: Double {
+        let qty = quantity.isFinite ? max(0, quantity) : 0
+        let price = unitPrice.isFinite ? max(0, unitPrice) : 0
+        return qty * price
+    }
 }
 
 @Model
@@ -95,9 +110,15 @@ final class Work {
     var supplyCost: Double { supplyUsages.reduce(0) { $0 + $1.cost } }
 
     /// 总成本 = 布料 + 废弃损耗 + 辅料
-    var totalCost: Double { fabricCost + scrapCost + supplyCost }
+    var totalCost: Double {
+        let total = fabricCost + scrapCost + supplyCost
+        return total.isFinite ? total : 0
+    }
 
-    var totalFabricAreaCm2: Double { fabricUsages.reduce(0) { $0 + $1.areaCm2 } }
+    var totalFabricAreaCm2: Double {
+        let total = fabricUsages.reduce(0) { $0 + ($1.areaCm2.isFinite ? max(0, $1.areaCm2) : 0) }
+        return total.isFinite ? total : 0
+    }
 
     var hasScrap: Bool { scrapCost > 0 }
 }

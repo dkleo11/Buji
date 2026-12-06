@@ -4,6 +4,10 @@ import SwiftUI
 /// 设置 › 更新 的「自动检查更新」开启后，App 启动 / 回到前台时静默检查；
 /// 发现比本机新的版本时弹一次窗，同一个版本只提示一次。
 /// 只提示，不下载、不安装 —— 更新仍走 AltStore / 侧载工具。
+///
+/// 整个类是 @MainActor：`prompt` 是 @Published，从 URLSession 的恢复点写回后台线程
+/// 会触发 SwiftUI 的「Publishing changes from background threads」并可能丢更新提示。
+@MainActor
 final class UpdateChecker: ObservableObject {
     static let shared = UpdateChecker()
 

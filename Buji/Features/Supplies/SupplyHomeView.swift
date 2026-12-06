@@ -16,7 +16,10 @@ struct SupplyHomeView: View {
 
     private var meterSupplies: [Supply] { supplies.filter { $0.unitValue == .meter } }
     private var pieceSupplies: [Supply] { supplies.filter { $0.unitValue == .piece } }
-    private var totalValue: Double { supplies.reduce(0) { $0 + $1.stockCost } }
+    private var totalValue: Double {
+        let total = supplies.reduce(0) { $0 + $1.stockCost }
+        return total.isFinite ? total : 0
+    }
 
     var body: some View {
         NavigationStack {

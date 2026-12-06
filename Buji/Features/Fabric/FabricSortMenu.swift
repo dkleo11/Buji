@@ -83,11 +83,18 @@ enum FabricSorting {
             return cmp(colorRank[a.colorCategoryValue, default: 0], colorRank[b.colorCategoryValue, default: 0])
         case .pattern:
             return cmp(patternRank[a.patternValue, default: 0], patternRank[b.patternValue, default: 0])
-        case .price: return cmp(a.price, b.price)
-        case .lengthCm: return cmp(a.lengthCm, b.lengthCm)
-        case .remainingAreaCm2: return cmp(a.remainingAreaCm2, b.remainingAreaCm2)
-        case .remainingValue: return cmp(a.remainingValue, b.remainingValue)
+        case .price: return cmpNumber(a.price, b.price)
+        case .lengthCm: return cmpNumber(a.lengthCm, b.lengthCm)
+        case .remainingAreaCm2: return cmpNumber(a.remainingAreaCm2, b.remainingAreaCm2)
+        case .remainingValue: return cmpNumber(a.remainingValue, b.remainingValue)
         }
+    }
+
+    /// Double 专用比较：NaN / inf 与任何值都「相等」，会把「同值」传染给所有元素，
+    /// 比较器因此失去传递性（A=NaN 时 A≈B、A≈C，但 B≠C，同一组数据换个输入顺序排出来不同）。
+    /// 旧版本写进库的脏值统一按 0 参与排序，正常值行为不变
+    private static func cmpNumber(_ a: Double, _ b: Double) -> ComparisonResult {
+        cmp(a.isFinite ? a : 0, b.isFinite ? b : 0)
     }
 
     private static func cmp<T: Comparable>(_ a: T, _ b: T) -> ComparisonResult {

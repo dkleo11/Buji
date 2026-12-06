@@ -16,10 +16,26 @@ final class ModelStore: ObservableObject {
         case failed(String)
     }
 
+    /// 安装阶段的失败原因（给用户看的文案）
+    enum InstallError: LocalizedError {
+        case incompletePackage([String])
+        case unsafeArchive(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .incompletePackage(let names):
+                return "下载的模型包不完整（缺少 \(names.joined(separator: "、"))），请重试"
+            case .unsafeArchive(let name):
+                return "下载的模型包内容不安全（\(name)），已停止安装"
+            }
+        }
+    }
+
     @Published private(set) var phase: Phase = .missing
 
-    /// 需要的模型名（安装目录里是 <名字>.mlmodelc）
-    static let requiredModels = ["FabricPatternNet", "MobileClipS0Image", "MobileClipS1Image"]
+    /// 需要的模型名（安装目录里是 <名字>.mlmodelc）。
+    /// nonisolated：识别器在后台线程也要读它，常量本身没有可变状态
+    nonisolated static let requiredModels = ["FabricPatternNet", "MobileClipS0Image", "MobileClipS1Image"]
 
     /// 模型包固定地址：独立模型仓库 buji-coreml-model 的 Release（模型版本与 App 版本解耦，改了才换）
     static let bundleZipURL = URL(string: "https://github.com/dkleo11/buji-coreml-model/releases/download/models-1.0.0/Buji-RecognitionModels-1.0.0.zip")!
@@ -46,13 +62,25 @@ final class ModelStore: ObservableObject {
 
     init() {
         refresh()
+        Self.cleanupStaleTemps()
+    }
+
+    /// 上次解压被中断（App 被杀）会在 tmp 里留下 200 MB 级残留目录 / zip，启动时清掉
+    nonisolated private static func cleanupStaleTemps() {
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory
+        guard let items = try? fm.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil) else { return }
+        for item in items {
+            let name = item.lastPathComponent
+            guard name.hasPrefix("BujiModels-") || name.hasPrefix("buji-models-") else { continue }
+            try? fm.removeItem(at: item)
+        }
     }
 
     // MARK: - 状态查询（识别器在任意线程用，nonisolated）
 
     /// 三个模型是否都已安装
     nonisolated static var allModelsInstalled: Bool {
-        let fm = FileManager.default
         for name in requiredModels where !isDirectory(installRoot.appendingPathComponent("\(name).mlmodelc")) {
             return false
         }
@@ -114,18 +142,25 @@ final class ModelStore: ObservableObject {
 
     func cancelDownload() {
         downloadTask?.cancel()
-        downloadTask = nil
-        session?.invalidateAndCancel()
-        session = nil
-        refresh()
+        cleanupSession()
+        // 直接按磁盘实际状态回退（不能调 refresh：下载中状态会被它跳过）
+        phase = Self.allModelsInstalled ? .installed : .missing
     }
 
-    /// 删除已安装的模型（设置页提供；下一次识别前会重新询问下载）
+    /// 删除已安装的模型（设置页提供）。删除是用户的明确选择，不再自动弹首次询问；
+    /// 需要时仍可在「设置 › 数据管理」或新增布料页的提示卡里重新下载。
     func removeInstalledModels() {
         try? FileManager.default.removeItem(at: Self.installRoot)
         PatternNet.invalidateCache()
         PatternRecognizer.invalidateCache()
         refresh()
+    }
+
+    /// 结束下载会话：URLSession 必须显式 invalidate 才会释放 delegate 与连接
+    private func cleanupSession() {
+        session?.finishTasksAndInvalidate()
+        session = nil
+        downloadTask = nil
     }
 
     // MARK: - 下载回调（delegate 在任意线程，回主线程改状态）
@@ -137,42 +172,111 @@ final class ModelStore: ObservableObject {
     }
 
     fileprivate func downloadFinished(tmpZip: URL) {
-        do {
-            phase = .installing
-            try Self.install(from: tmpZip)
+        // 用户点了「取消」后迟到的完成回调：删掉临时文件，不再悄悄安装
+        guard case .downloading = phase else {
             try? FileManager.default.removeItem(at: tmpZip)
-            // 模型位置变了：让识别器丢掉旧缓存，下次加载走新目录
-            PatternNet.invalidateCache()
-            PatternRecognizer.invalidateCache()
-            phase = .installed
-        } catch {
-            try? FileManager.default.removeItem(at: tmpZip)
-            phase = .failed("下载完成但解压安装失败：\(error.localizedDescription)")
+            cleanupSession()
+            return
+        }
+        phase = .installing
+        let zipURL = tmpZip
+        // ModelStore 是单例，强引用捕获没有泄漏问题；也避免 weak self 在并发闭包里
+        // 被当成可变捕获（Swift 6 会直接报错）
+        let store = self
+        // 读 220 MB + 解压 + 写 210 MB 不是主线程该干的事：移到后台，
+        // 界面（及其他 tab）在安装期间保持可响应
+        Task.detached(priority: .utility) {
+            do {
+                try ModelStore.install(from: zipURL)
+                try? FileManager.default.removeItem(at: zipURL)
+                await MainActor.run {
+                    // 模型位置变了：让识别器丢掉旧缓存，下次加载走新目录
+                    PatternNet.invalidateCache()
+                    PatternRecognizer.invalidateCache()
+                    store.phase = .installed
+                    store.cleanupSession()
+                }
+            } catch {
+                try? FileManager.default.removeItem(at: zipURL)
+                let message = "下载完成但解压安装失败：\(error.localizedDescription)"
+                await MainActor.run {
+                    store.downloadFailed(message: message)
+                    store.cleanupSession()
+                }
+            }
         }
     }
 
     fileprivate func downloadFailed(message: String) {
-        if case .failed = phase { return }  // 已失败，不覆盖
-        phase = .failed(message)
+        switch phase {
+        case .downloading, .installing:
+            phase = .failed(message)
+        default:
+            // 取消后迟到的「已取消」错误、已失败、已安装：都不该覆盖当前状态
+            break
+        }
     }
 
     /// 解压 zip 并原子安装到 Application Support/BujiModels
     nonisolated static func install(from zipURL: URL) throws {
         let fm = FileManager.default
-        let data = try Data(contentsOf: zipURL)
+        // mappedIfSafe：不把 220 MB 全读进堆里，按页映射，解压时只拷贝单条目的块
+        let data = try Data(contentsOf: zipURL, options: .mappedIfSafe)
         let tmp = fm.temporaryDirectory.appendingPathComponent("BujiModels-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
         do {
             try ZipExtractor.extract(data, to: tmp)
-            try fm.createDirectory(at: installRoot.deletingLastPathComponent(), withIntermediateDirectories: true)
-            if fm.fileExists(atPath: installRoot.path) {
-                try fm.removeItem(at: installRoot)
+
+            // 校验：三个模型必须真的都在包里。只看目录在不在会把「缺一个模型」的包当成已安装，
+            // 之后识别永远拿不到模型而用户只看到「已安装」。
+            // 兼容两种打包结构：三个 .mlmodelc 在 zip 根，或外面多一层 BujiModels/。
+            let candidateRoots = [tmp, tmp.appendingPathComponent("BujiModels", isDirectory: true)]
+            guard let modelRoot = candidateRoots.first(where: { root in
+                requiredModels.allSatisfy { isDirectory(root.appendingPathComponent("\($0).mlmodelc")) }
+            }) else {
+                let missing = requiredModels.filter { name in
+                    !candidateRoots.contains { isDirectory($0.appendingPathComponent("\(name).mlmodelc")) }
+                }
+                throw InstallError.incompletePackage(missing)
             }
-            try fm.moveItem(at: tmp, to: installRoot)
+
+            let parent = installRoot.deletingLastPathComponent()
+            try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+
+            // 原子替换：旧目录先挪到旁边，新目录就位后再删备份。
+            // 原来「先删旧目录再 move」的做法一旦 move 失败，模型就彻底没了。
+            var backup: URL?
+            if fm.fileExists(atPath: installRoot.path) {
+                let b = parent.appendingPathComponent("BujiModels.old-\(UUID().uuidString)", isDirectory: true)
+                try fm.moveItem(at: installRoot, to: b)
+                backup = b
+            }
+            do {
+                try fm.moveItem(at: modelRoot, to: installRoot)
+            } catch {
+                if let backup {
+                    try? fm.moveItem(at: backup, to: installRoot)
+                }
+                throw error
+            }
+            if let backup {
+                try? fm.removeItem(at: backup)
+            }
+
+            // 210 MB 模型是可重新下载的派生数据，不该占用用户的 iCloud 备份空间
+            excludeFromICloudBackup(installRoot)
         } catch {
             try? fm.removeItem(at: tmp)
             throw error
         }
+    }
+
+    /// 把目录标记为不参与 iCloud / iTunes 备份（失败不影响使用）
+    nonisolated private static func excludeFromICloudBackup(_ url: URL) {
+        var url = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
     }
 }
 
@@ -189,7 +293,8 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate {
                     didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
                     totalBytesExpectedToWrite: Int64) {
         guard totalBytesExpectedToWrite > 0 else { return }
-        let progress = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
+        // expected 可能因 gzip 传输 / 服务器不报 Content-Length 而不准，夹到 0...1
+        let progress = min(1, max(0, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)))
         Task { @MainActor in self.store.downloadProgress(progress) }
     }
 

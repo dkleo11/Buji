@@ -90,18 +90,29 @@ struct FabricHomeView: View {
             .animation(.easeInOut(duration: 0.2), value: filter)
             // 离开「全部布料」页或排序方式不再是自定义时自动退出编辑态（顺序已存进 sortOrder，不会丢）
             .onChange(of: mode) { _, newMode in
-                if newMode != .all { isReordering = false }
+                if newMode != .all { exitReorderMode() }
             }
             .onChange(of: sortKey) { _, newKey in
-                if newKey != .custom { isReordering = false }
+                if newKey != .custom { exitReorderMode() }
             }
-            // 库里的布料增删（比如去设置页清空）时退出编辑态，避免排序列表还拿着已删除的对象
-            .onChange(of: fabrics.count) { _, _ in
-                if isReordering {
-                    isReordering = false
-                    // 快照里全是 Fabric 引用，留着会一直持有（可能已删除的）对象
-                    reorderItems = []
-                }
+            // 筛选 / 搜索生效时看到的只是子集，不允许继续编辑排序：
+            // 编辑列表是进入时的全量快照，不会跟着筛选收缩，留着会和统计行 / 筛选胶囊对不上
+            .onChange(of: reorderBlocked) { _, blocked in
+                if blocked { exitReorderMode() }
+            }
+            // 显示已废弃开关改变列表组成时，重建编辑列表快照（拖动顺序已即时写库，不会丢）
+            .onChange(of: showDiscarded) { _, _ in
+                if isReordering { reorderItems = orderedFabrics }
+            }
+            // 库里的布料对象换了（新增 / 删除 / 外部导入）：排序快照里可能持有已删除对象，
+            // 直接退出编辑态最安全（拖动顺序已即时写库）。
+            // 用对象身份而不是数量：同一批里增删相抵时 count 不变，会漏报
+            .onChange(of: Set(fabrics.map { ObjectIdentifier($0) })) { _, _ in
+                exitReorderMode()
+            }
+            // 某块布的废弃状态变了（别的 tab 里做作品时「用后废弃」）：编辑列表的组成跟着变
+            .onChange(of: fabrics.filter { $0.isDiscarded }.count) { _, _ in
+                if isReordering { reorderItems = orderedFabrics }
             }
             .navigationTitle("布料")
             .toolbar {
@@ -170,11 +181,19 @@ struct FabricHomeView: View {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// 退出自定义排序编辑态：拖动已即时写库，退出不会丢顺序；
+    /// 快照里全是 Fabric 强引用，一并释放（可能在别处已被删除）
+    private func exitReorderMode() {
+        guard isReordering else { return }
+        isReordering = false
+        reorderItems = []
+    }
+
     /// 「编辑」进入拖动排序；编辑态变成 accent 底白字的「完成」，只是退出编辑态，顺序早已保存
     private var reorderButton: some View {
         Button {
             if isReordering {
-                isReordering = false
+                exitReorderMode()
             } else {
                 reorderItems = orderedFabrics
                 isReordering = true
@@ -237,11 +256,25 @@ struct FabricHomeView: View {
         chips.first { $0.id == selectedChipID }
     }
 
+    /// 当前 chip 是否带实际的分类条件。没点 chip / 点「全部」都算未筛选——
+    /// 空状态判断不能只看「有没有 activeChip」，否则空库点一下「全部」会变成「没有匹配的布料」
+    private var hasChipFilter: Bool {
+        guard let chip = activeChip else { return false }
+        return chip.category != nil || chip.pattern != nil
+    }
+
+    /// 库里有布，但「显示已废弃」关着、所有布都已废弃：列表为空不是因为库空
+    private var onlyDiscardedHidden: Bool {
+        !showDiscarded && !fabrics.isEmpty && fabrics.allSatisfy { $0.isDiscarded }
+    }
+
     private var chipBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(chips) { chip in
-                    let selected = chip.id == selectedChipID
+                    // 没点过 chip / 旧 chip id 已经不属于当前浏览方式时，一律视为选中「全部」，
+                    // 否则首屏或切换浏览方式后没有任何胶囊高亮（列表却显示的是全部）
+                    let selected = chip.id == (activeChip?.id ?? "all")
                     Button {
                         withAnimation(.easeInOut(duration: 0.2)) {
                             selectedChipID = chip.id
@@ -330,9 +363,16 @@ struct FabricHomeView: View {
     // MARK: - 内容
 
     private func summary(_ list: [Fabric]) -> some View {
-        let usable = list.filter { !$0.isDiscarded }
-        let value = usable.reduce(0) { $0 + $1.remainingValue }
-        return Text("共 \(list.count) 块 · 可用 \(usable.count) 块 · 剩余价值 \(Fmt.money(value))")
+        // 「可用」= 未废弃且还有剩余面积；剩余 0 的布仍计入「共 N 块」与价值（价值为 0），
+        // 但列入「可用」会让统计看起来和列表对不上
+        let notDiscarded = list.filter { !$0.isDiscarded }
+        let usableCount = notDiscarded.filter {
+            $0.remainingAreaCm2.isFinite && $0.remainingAreaCm2 > 0
+        }.count
+        // 合计只累加有限值：单条非有限的剩余价值（历史脏数据 / 极端数值）会把整行合计
+        // 变成非有限数，Fmt.money 兜底显示 ¥0，看起来像所有布的剩余价值都没了
+        let value = notDiscarded.reduce(0) { $0 + ($1.remainingValue.isFinite ? $1.remainingValue : 0) }
+        return Text("共 \(list.count) 块 · 可用 \(usableCount) 块 · 剩余价值 \(Fmt.money(value))")
             .font(.caption)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -406,11 +446,20 @@ struct FabricHomeView: View {
     private var emptyState: some View {
         if mode == .all {
             if filter.isEmpty && !hasSearchText {
-                EmptyStateView(
-                    icon: "plus.square",
-                    title: "还没有布料",
-                    message: "点右上角 + 拍一张布料照片，自动识别颜色和花纹"
-                )
+                if onlyDiscardedHidden {
+                    // 库里有布，只是全被「显示已废弃」开关隐藏了：不能谎称「还没有布料」
+                    EmptyStateView(
+                        icon: "archivebox",
+                        title: "没有可显示的布料",
+                        message: "已废弃的布料默认隐藏，可在右上角菜单打开「显示已废弃」"
+                    )
+                } else {
+                    EmptyStateView(
+                        icon: "plus.square",
+                        title: "还没有布料",
+                        message: "点右上角 + 拍一张布料照片，自动识别颜色和花纹"
+                    )
+                }
             } else {
                 // 有筛选 / 搜索但没结果：给一个一步回到全部布料的按钮
                 ScrollView {
@@ -430,12 +479,20 @@ struct FabricHomeView: View {
                     }
                 }
             }
-        } else if !hasSearchText && activeChip == nil {
-            EmptyStateView(
-                icon: "plus.square",
-                title: "还没有布料",
-                message: "点右上角 + 拍一张布料照片，自动识别颜色和花纹"
-            )
+        } else if !hasSearchText && !hasChipFilter {
+            if onlyDiscardedHidden {
+                EmptyStateView(
+                    icon: "archivebox",
+                    title: "没有可显示的布料",
+                    message: "已废弃的布料默认隐藏，可在右上角菜单打开「显示已废弃」"
+                )
+            } else {
+                EmptyStateView(
+                    icon: "plus.square",
+                    title: "还没有布料",
+                    message: "点右上角 + 拍一张布料照片，自动识别颜色和花纹"
+                )
+            }
         } else {
             ScrollView {
                 EmptyStateView(

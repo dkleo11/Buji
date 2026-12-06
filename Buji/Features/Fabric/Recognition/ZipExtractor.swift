@@ -18,7 +18,17 @@ enum ZipExtractor {
         let fm = FileManager.default
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
 
+        // 外部输入边界（下载的 zip）：拒绝绝对路径、.. 穿越、反斜杠分隔符与超大解压量，
+        // 否则一个被替换的包就能把文件写到沙盒里的任意位置，或解出几十 GB 撑爆磁盘。
+        guard entries.count <= maxEntryCount else { throw ZipError.tooManyEntries }
+        var totalUncompressed = 0
         for entry in entries {
+            try validate(entry)
+            totalUncompressed += entry.uncompressedSize
+            guard totalUncompressed <= maxUncompressedBytes else {
+                throw ZipError.tooLarge
+            }
+
             // 目录条目
             if entry.name.hasSuffix("/") {
                 try? fm.createDirectory(at: dir.appendingPathComponent(entry.name), withIntermediateDirectories: true)
@@ -33,9 +43,31 @@ enum ZipExtractor {
         }
     }
 
+    /// 单文件 / 总量上限：模型包约 210 MB，1.5 GB 足够宽松，又能挡住炸弹包
+    private static let maxEntryCount = 20_000
+    private static let maxUncompressedBytes = 1_500_000_000
+
+    private static func validate(_ entry: Entry) throws {
+        guard entry.uncompressedSize >= 0,
+              entry.compressedSize >= 0,
+              entry.uncompressedSize <= maxUncompressedBytes else {
+            throw ZipError.badEntry(entry.name)
+        }
+        guard !entry.name.hasPrefix("/"), !entry.name.contains("\\") else {
+            throw ZipError.unsafeEntry(entry.name)
+        }
+        let components = entry.name.split(separator: "/", omittingEmptySubsequences: true)
+        guard !components.contains(".."), !components.contains(".") else {
+            throw ZipError.unsafeEntry(entry.name)
+        }
+    }
+
     enum ZipError: Error {
         case notZip
         case badEntry(String)
+        case unsafeEntry(String)
+        case tooManyEntries
+        case tooLarge
     }
 
     // MARK: - 解析

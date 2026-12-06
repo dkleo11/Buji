@@ -88,7 +88,7 @@ struct SettingsDataView: View {
                 Text("正在下载识别模型…")
                     .font(.footnote)
                 ProgressView(value: progress)
-                Text("\(Int(progress * 100))% · 可离开本页，下载在后台继续")
+                Text("\(Int((min(max(progress, 0), 1) * 100).rounded()))% · 可离开本页，下载在后台继续")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 Button("取消") { modelStore.cancelDownload() }

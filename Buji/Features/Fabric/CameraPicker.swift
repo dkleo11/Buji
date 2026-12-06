@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// 系统相机（UIImagePickerController 封装）。
-/// 模拟器没有相机：调用前先用 `CameraPicker.isCameraAvailable` 判断，再决定是否展示拍照入口。
+/// 设备没有相机时：调用前先用 `CameraPicker.isCameraAvailable` 判断，再决定是否展示拍照入口。
 struct CameraPicker: UIViewControllerRepresentable {
     var sourceType: UIImagePickerController.SourceType = .camera
     let onImage: (UIImage) -> Void

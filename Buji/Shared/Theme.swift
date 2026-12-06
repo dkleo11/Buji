@@ -56,6 +56,24 @@ enum Fmt {
         return f
     }()
 
+    /// 非默认小数位的 formatter 按位数缓存：列表每行都调 Fmt.area / Fmt.number(_, maxDigits: 0)，
+    /// 每次现建 NumberFormatter 会让滚动明显变慢
+    private static var cachedFormatters: [Int: NumberFormatter] = [:]
+    /// NumberFormatter 不是线程安全的；UI 与后台任务都可能走到这里，统一加锁
+    private static let formatterLock = NSLock()
+
+    /// 调用方必须已持有 formatterLock
+    private static func cachedFormatter(maxDigits: Int) -> NumberFormatter {
+        if let f = cachedFormatters[maxDigits] { return f }
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.locale = Locale(identifier: "zh_CN")
+        f.minimumFractionDigits = 0
+        f.maximumFractionDigits = maxDigits
+        cachedFormatters[maxDigits] = f
+        return f
+    }
+
     private static let monthFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
@@ -80,19 +98,18 @@ enum Fmt {
 
     /// 表单输入框回显：最多 6 位小数，避免把绑定值截断后回写
     static func precise(_ v: Double) -> String {
-        if v.isNaN || v.isInfinite { return "0" }
+        if !v.isFinite { return "0" }
+        formatterLock.lock()
+        defer { formatterLock.unlock() }
         return preciseFormatter.string(from: NSNumber(value: v)) ?? "0"
     }
 
     static func number(_ v: Double, maxDigits: Int = 2) -> String {
-        if v.isNaN || v.isInfinite { return "0" }
-        if maxDigits == 2 { return numberFormatter.string(from: NSNumber(value: v)) ?? "0" }
-        let f = NumberFormatter()
-        f.numberStyle = .decimal
-        f.locale = Locale(identifier: "zh_CN")
-        f.minimumFractionDigits = 0
-        f.maximumFractionDigits = maxDigits
-        return f.string(from: NSNumber(value: v)) ?? "0"
+        if !v.isFinite { return "0" }
+        formatterLock.lock()
+        defer { formatterLock.unlock() }
+        let formatter = maxDigits == 2 ? numberFormatter : cachedFormatter(maxDigits: maxDigits)
+        return formatter.string(from: NSNumber(value: v)) ?? "0"
     }
 
     /// 面积：不足 1 m² 用 cm²，达到 1 m² 用 m²

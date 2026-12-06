@@ -31,16 +31,34 @@ extension Work {
     func applyToInventory(context: ModelContext) {
         for usage in fabricUsages {
             guard let fabric = context.fabric(id: usage.fabricID) else { continue }
-            let deducted = usage.discardRemaining ? usage.areaCm2 + usage.discardedAreaCm2 : usage.areaCm2
-            fabric.remainingAreaCm2 = max(0, fabric.remainingAreaCm2 - deducted)
+            // 旧库 / 手改备份可能带 NaN 或负数：先把参与运算的量都变成有限非负数
+            let current = fabric.remainingAreaCm2.isFinite ? max(0, fabric.remainingAreaCm2) : 0
+            let area = usage.areaCm2.isFinite ? max(0, usage.areaCm2) : 0
+            let scrap = usage.discardRemaining
+                ? (usage.discardedAreaCm2.isFinite ? max(0, usage.discardedAreaCm2) : 0)
+                : 0
+            let deducted = area + scrap
+            fabric.remainingAreaCm2 = max(0, current - deducted)
             if usage.discardRemaining {
                 fabric.isDiscarded = true
                 fabric.discardedAt = Date()
             }
         }
-        for usage in supplyUsages {
-            guard let supply = context.supply(id: usage.supplyID) else { continue }
-            supply.stockQuantity = max(0, supply.stockQuantity - usage.quantity)
+        // 辅料：用量超过现有库存时只扣现有库存，并把「实际扣掉的量」写回快照。
+        // 不这么做的话，删/改这件作品时回滚会按用户填的用量全额还回，
+        // 库存会反过来凭空变多（库存 3、用量 5 → 扣到 0，再还 5 → 变 5）。
+        if !supplyUsages.isEmpty {
+            var usages = supplyUsages
+            for index in usages.indices {
+                let usage = usages[index]
+                guard let supply = context.supply(id: usage.supplyID) else { continue }
+                let stock = supply.stockQuantity.isFinite ? max(0, supply.stockQuantity) : 0
+                let wanted = usage.quantity.isFinite ? max(0, usage.quantity) : 0
+                let actual = min(stock, wanted)
+                usages[index].deductedQuantity = actual
+                supply.stockQuantity = max(0, stock - actual)
+            }
+            supplyUsages = usages
         }
     }
 
@@ -53,8 +71,14 @@ extension Work {
         let stillDiscarded = discardedFabricIDsByOtherWorks(context: context)
         for usage in fabricUsages {
             guard let fabric = context.fabric(id: usage.fabricID) else { continue }
-            let returned = usage.discardRemaining ? usage.areaCm2 + usage.discardedAreaCm2 : usage.areaCm2
-            fabric.remainingAreaCm2 = min(fabric.originalAreaCm2, fabric.remainingAreaCm2 + returned)
+            let current = fabric.remainingAreaCm2.isFinite ? max(0, fabric.remainingAreaCm2) : 0
+            let area = usage.areaCm2.isFinite ? max(0, usage.areaCm2) : 0
+            let scrap = usage.discardRemaining
+                ? (usage.discardedAreaCm2.isFinite ? max(0, usage.discardedAreaCm2) : 0)
+                : 0
+            let returned = area + scrap
+            let sum = current + returned
+            fabric.remainingAreaCm2 = min(fabric.originalAreaCm2, sum.isFinite ? sum : fabric.originalAreaCm2)
             if usage.discardRemaining, !stillDiscarded.contains(usage.fabricID) {
                 fabric.isDiscarded = false
                 fabric.discardedAt = nil
@@ -62,7 +86,11 @@ extension Work {
         }
         for usage in supplyUsages {
             guard let supply = context.supply(id: usage.supplyID) else { continue }
-            supply.stockQuantity += usage.quantity
+            let stock = supply.stockQuantity.isFinite ? max(0, supply.stockQuantity) : 0
+            // 只还保存时实际扣掉的那部分（旧数据没有该快照时按 quantity）
+            let rawReturned = usage.deductedQuantity ?? usage.quantity
+            let returned = rawReturned.isFinite ? max(0, rawReturned) : 0
+            supply.stockQuantity = stock + returned
         }
     }
 

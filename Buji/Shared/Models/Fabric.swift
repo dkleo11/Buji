@@ -159,15 +159,30 @@ final class Fabric {
 
     // MARK: - 派生值（不存库）
 
-    var originalAreaCm2: Double { lengthCm * widthCm }
+    /// 原面积：旧库 / 手改备份可能带 NaN 或负长宽，派生值一律算成有限非负数，
+    /// 否则 NaN 会顺着成本、剩余价值一路污染到列表合计（显示 0 或异常数值）
+    var originalAreaCm2: Double {
+        guard lengthCm.isFinite, widthCm.isFinite else { return 0 }
+        return max(0, lengthCm * widthCm)
+    }
 
     /// 每 cm² 的成本
-    var pricePerCm2: Double { originalAreaCm2 > 0 ? price / originalAreaCm2 : 0 }
+    var pricePerCm2: Double {
+        let area = originalAreaCm2
+        guard area > 0, price.isFinite else { return 0 }
+        return max(0, price) / area
+    }
 
-    var usedAreaCm2: Double { max(0, originalAreaCm2 - remainingAreaCm2) }
+    var usedAreaCm2: Double {
+        let remaining = remainingAreaCm2.isFinite ? max(0, remainingAreaCm2) : 0
+        return max(0, originalAreaCm2 - remaining)
+    }
 
     /// 剩余部分还值多少钱
-    var remainingValue: Double { remainingAreaCm2 * pricePerCm2 }
+    var remainingValue: Double {
+        let remaining = remainingAreaCm2.isFinite ? max(0, remainingAreaCm2) : 0
+        return remaining * pricePerCm2
+    }
 
     var colorCategoryValue: FabricColorCategory {
         get { FabricColorCategory(rawValue: colorCategory) ?? .gray }

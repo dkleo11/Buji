@@ -54,11 +54,19 @@ final class Supply {
         set { unit = newValue.rawValue }
     }
 
-    /// 现有库存的总成本
-    var stockCost: Double { unitPrice * stockQuantity }
+    /// 现有的库存总成本（非有限值按 0，避免 NaN 污染列表合计）
+    var stockCost: Double {
+        let qty = stockQuantity.isFinite ? max(0, stockQuantity) : 0
+        let price = unitPrice.isFinite ? max(0, unitPrice) : 0
+        return qty * price
+    }
 
     /// 用掉 quantity 个单位的花费
-    func cost(for quantity: Double) -> Double { unitPrice * quantity }
+    func cost(for quantity: Double) -> Double {
+        let qty = quantity.isFinite ? max(0, quantity) : 0
+        let price = unitPrice.isFinite ? max(0, unitPrice) : 0
+        return price * qty
+    }
 
     /// 「¥3.5/米」
     var priceLabel: String { Fmt.money(unitPrice) + "/" + unit }

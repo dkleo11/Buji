@@ -75,8 +75,13 @@ struct WorkFormView: View {
     @State private var isSaving = false
     /// 保存失败时告诉用户，而不是静默收起表单丢内容
     @State private var saveError: String?
+    /// 点了「取消」后 0.05s 的延时会照常触发 performSave —— 用它挡住「取消却保存了」
+    @State private var cancelled = false
     /// 选图后解码 / 压缩失败：明确提示，而不是让「选择照片」看起来没反应
     @State private var photoError: String?
+    /// 选图任务的序号：连续快速换图时，先发起的任务可能后完成，
+    /// 不加序号会让旧图覆盖刚选的新图
+    @State private var photoTaskSeq = 0
 
     @FocusState private var focusedField: Field?
 
@@ -256,7 +261,10 @@ struct WorkFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button("取消") {
+                        cancelled = true
+                        dismiss()
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存", action: save)
@@ -300,10 +308,13 @@ struct WorkFormView: View {
             }
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
+                // 立即清空选择：同一张图再选一次也能重新触发；同时给本次任务编号
+                photoItem = nil
+                photoTaskSeq &+= 1
+                let seq = photoTaskSeq
                 Task { @MainActor in
-                    defer { photoItem = nil }
                     guard let data = try? await item.loadTransferable(type: Data.self) else {
-                        photoError = "照片读取失败，请重新选择。"
+                        if seq == photoTaskSeq { photoError = "照片读取失败，请重新选择。" }
                         return
                     }
                     // 相册原图动辄几千万像素：解码 + 摆正 + 缩到 1200 都放后台，
@@ -312,6 +323,8 @@ struct WorkFormView: View {
                         guard let image = UIImage(data: data) else { return nil }
                         return ImageStore.jpegData(from: image)
                     }.value
+                    // 期间又选了一张：这次的结果已过期，丢弃，别覆盖新图
+                    guard seq == photoTaskSeq else { return }
                     guard let jpeg else {
                         photoError = "照片处理失败，请重新选择。"
                         return
@@ -504,6 +517,7 @@ struct WorkFormView: View {
         // 先收起键盘，让输入法把还没提交的字写进 @State，再读
         focusedField = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            guard !cancelled else { return }
             performSave()
         }
     }
@@ -566,7 +580,9 @@ struct WorkFormView: View {
             let discarded: Double
             if draft.discard, ownsScrap(draft) {
                 if let fabric = fabric(for: draft.fabricID) {
-                    discarded = max(0, fabric.remainingAreaCm2 - (usedByFabric[draft.fabricID] ?? 0))
+                    // 剩余面积可能是旧库留下的非有限值，按 0 处理，别让废弃成本算成 NaN
+                    let remaining = fabric.remainingAreaCm2.isFinite ? max(0, fabric.remainingAreaCm2) : 0
+                    discarded = max(0, remaining - (usedByFabric[draft.fabricID] ?? 0))
                 } else {
                     // 布料已被删掉，剩余面积无从得知：沿用原快照里的废弃面积，不让损耗成本凭空变成 0
                     discarded = originalFabricUsage(draft)?.discardedAreaCm2 ?? 0

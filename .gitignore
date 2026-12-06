@@ -16,6 +16,7 @@ ml/pattern_lab/sheets*/
 # 本地备份与内部文档
 backup_before_*/
 BUGFIX_REPORT*.md
+verify/
 
 # ML 模型源文件：超 GitHub 100MB 限制，改为挂 Release 附件（见 README）
 # 本地模型源放 ml/models/，构建不含模型；运行时按需下载（ModelStore）

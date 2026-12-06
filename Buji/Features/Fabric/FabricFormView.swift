@@ -26,6 +26,10 @@ struct FabricFormView: View {
 
     /// 新选的照片（拍照 / 相册），保存时压成 JPEG 存库
     @State private var pickedImage: UIImage?
+    /// `pickedImage` 属于哪一轮选择（analysisToken 的值）。
+    /// 用户换第二张图、后台还没处理完就点保存时，只看 `pickedImage` 会取到第一张；
+    /// 轮次和当前选择不一致就必须用 `pendingPhoto`
+    @State private var pickedImageToken = 0
     /// 刚选中的原图。摆正 / 缩图在后台跑完前 `pickedImage` 还是 nil，
     /// 这段窗口里用户就点保存的话要用它压 JPEG——否则会悄悄存成旧图（新增时干脆没图）
     @State private var pendingPhoto: UIImage?
@@ -41,6 +45,9 @@ struct FabricFormView: View {
     @State private var detectedPattern: PatternRecognition?
     /// 花纹模型不可用（退回系统分类器兜底）
     @State private var patternUnavailable = false
+    /// 系统分类器这次给出的兜底花纹。单独存一份，不能拿表单当前选中的 `pattern` 显示——
+    /// 用户改一下 Picker，「识别结果」就会跟着变，看起来像模型识别成了用户手选的那个
+    @State private var detectedFallback: FabricPattern?
     /// 花纹 top-3 候选，chip 一键改
     @State private var patternChips: [PatternCandidate] = []
     /// 换图后让旧的分析结果作废
@@ -170,18 +177,33 @@ struct FabricFormView: View {
                 CameraPicker(
                     onImage: { image in
                         showCamera = false
-                        handlePicked(image)
+                        // 拍照算一次新选择：旧相册图还在加载时先把选择清掉。
+                        // 否则那个旧任务的 defer 看到轮次已过期就不会清，photoItem 会一直停在旧值，
+                        // 下次从相册再选同一张就不会触发 onChange
+                        photoItem = nil
+                        let token = beginSelection()
+                        handlePicked(image, token: token)
                     },
                     onCancel: { showCamera = false }
                 )
             }
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
+                // 轮次在这里就定下：iCloud 照片加载可能很慢，等加载完成再定轮次的话，
+                // 先选的大图晚完成会把后选的小图顶掉
+                let token = beginSelection()
                 Task { @MainActor in
-                    defer { photoItem = nil }
+                    defer {
+                        // 只有最新一轮才清掉选择；旧任务的 defer 不能把用户刚选的新 item 清掉
+                        if token == analysisToken { photoItem = nil }
+                    }
                     guard let data = try? await item.loadTransferable(type: Data.self),
-                          let image = UIImage(data: data) else { return }
-                    handlePicked(image)
+                          let image = UIImage(data: data) else {
+                        // 这一轮没拿到图：别让上一轮的「正在识别…」一直转
+                        if token == analysisToken { isAnalyzing = false }
+                        return
+                    }
+                    handlePicked(image, token: token)
                 }
             }
             .task(id: existingPhoto) {
@@ -218,8 +240,8 @@ struct FabricFormView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("正在下载识别模型…")
                     .font(.footnote)
-                ProgressView(value: progress)
-                Text("\(Int(progress * 100))%")
+                ProgressView(value: progress.isFinite ? min(max(progress, 0), 1) : 0)
+                Text(downloadPercentText(progress))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -322,18 +344,27 @@ struct FabricFormView: View {
         }
     }
 
+    /// 开始新一轮选图：轮次（analysisToken）在「用户做出选择」的时刻自增，
+    /// 而不是在后台加载 / 识别完成时。先选的大图加载慢、后选的小图先完成时，
+    /// 后完成的旧图会被 token 守卫丢掉，不会顶掉用户最后选的那张
+    private func beginSelection() -> Int {
+        analysisToken += 1
+        return analysisToken
+    }
+
     /// 选图后：后台跑颜色 + 花纹识别，结果回主线程填表（token 防止换图后旧结果覆盖）。
     /// 摆正 / 缩图（normalized）也放后台：相册原图可能几千万像素，在主线程解码 + 重绘会卡住整屏。
-    private func handlePicked(_ raw: UIImage) {
+    /// token 必须由 `beginSelection()` 在选择的瞬间取得，不能在这里自增
+    private func handlePicked(_ raw: UIImage, token: Int) {
+        guard token == analysisToken else { return }
         // 先记下原图：后台摆正 / 识别要跑几百毫秒，这期间用户可能已经点了保存
         pendingPhoto = raw
         detectedColor = nil
         detectedPattern = nil
+        detectedFallback = nil
         patternChips = []
         patternUnavailable = false
         isAnalyzing = true
-        analysisToken += 1
-        let token = analysisToken
 
         Task { @MainActor in
             let prepared = await Task.detached(priority: .userInitiated) { () -> (UIImage, CGImage)? in
@@ -347,6 +378,7 @@ struct FabricFormView: View {
                 return
             }
             pickedImage = image
+            pickedImageToken = token
 
             let result = await Task.detached(priority: .userInitiated) {
                 FabricAutoRecognizer.analyze(cg)
@@ -356,6 +388,7 @@ struct FabricFormView: View {
             isAnalyzing = false
             detectedColor = result.color
             detectedPattern = result.pattern
+            detectedFallback = result.fallbackPattern
             patternChips = result.pattern?.top3 ?? []
             patternUnavailable = result.patternUnavailable
             if let color = result.color {
@@ -379,7 +412,7 @@ struct FabricFormView: View {
                 ProgressView()
                 Text("正在识别…")
                     .foregroundStyle(.secondary)
-            } else if detectedColor != nil || detectedPattern != nil {
+            } else if detectedColor != nil || detectedPattern != nil || detectedFallback != nil {
                 if let color = detectedColor {
                     Circle()
                         .fill(Color(hex: color.hex))
@@ -391,7 +424,7 @@ struct FabricFormView: View {
                 if let pattern = detectedPattern, let top = pattern.top {
                     Text("· \(top.pattern.rawValue)")
                         .foregroundStyle(.secondary)
-                } else if let fallback = resultFallbackPattern {
+                } else if let fallback = detectedFallback {
                     Text("· \(fallback.rawValue)")
                         .foregroundStyle(.secondary)
                 }
@@ -402,12 +435,8 @@ struct FabricFormView: View {
         }
     }
 
-    private var resultFallbackPattern: FabricPattern? {
-        patternUnavailable ? pattern : nil
-    }
-
-    /// 花纹 top-3：点一下就换。标签在左，chip 自动换行，不会被截断；
-    /// 不显示百分比——校准器的 softmax 很尖（常是 100/0/0），标出来反而误导，top-1 高亮即为首选
+    /// 花纹 top-3：点一下就换。标签在左，chip 自动换行，不会被截断。
+    /// 按用户口径不印百分比（softmax 未校准，数字会误导）
     private var patternChipsRow: some View {
         LabeledContent("可能是") {
             WrapLayout(spacing: 8) {
@@ -427,10 +456,6 @@ struct FabricFormView: View {
                 Image(systemName: candidate.pattern.symbol)
                     .font(.caption)
                 Text(candidate.pattern.rawValue)
-                // 校准器 softmax 偏尖，<1% 的别写成 0%
-                Text(percentText(candidate.probability))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
             }
             .font(.subheadline)
             .padding(.horizontal, 10)
@@ -448,11 +473,12 @@ struct FabricFormView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    /// 概率百分比文案。softmax 正常只输出 0~1，但模型/校准器万一给出 NaN、inf，
-    /// `Int((p * 100).rounded())` 会直接 trap 崩溃，这里先夹成有限值
-    private func percentText(_ p: Double) -> String {
+    /// 下载进度百分比。URLSession 的进度理论上 0~1，但服务器 Content-Length 不准时
+    /// 可能超过 1；脏值（NaN / inf）直接 `Int(progress * 100)` 会 trap 崩溃。
+    /// 这里夹到 0~100%
+    private func downloadPercentText(_ p: Double) -> String {
         let pct = p.isFinite ? min(max(p, 0), 1) * 100 : 0
-        return pct < 1 ? "<1%" : "\(Int(pct.rounded()))%"
+        return "\(Int(pct.rounded()))%"
     }
 
     // MARK: - 保存
@@ -479,6 +505,14 @@ struct FabricFormView: View {
             return
         }
 
+        // 编辑的布料可能已经在别处被删掉（详情页守卫来不及重算 body 时仍能进到编辑表单）。
+        // 对已删除对象写属性会被静默丢弃、save() 也不报错——这里如实报错，别假装保存成功
+        if let fabric, fabric.isDeleted || fabric.modelContext == nil {
+            isSaving = false
+            saveError = "这块布料已经被删除，无法保存。"
+            return
+        }
+
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedColor = colorName.trimmingCharacters(in: .whitespacesAndNewlines)
         let finalColorName = trimmedColor.isEmpty ? "灰" : trimmedColor
@@ -489,19 +523,19 @@ struct FabricFormView: View {
         let finalHex = (colorHex.count == 7 && colorHex.hasPrefix("#")) ? colorHex : "#9A9A9A"
         let finalPrice = price.isFinite ? max(0, price) : 0
 
+        // 取「最新一次选择」的图：pickedImage 只有在属于当前这轮选择时才可信，
+        // 否则用户选完第二张、后台还在处理第一张时保存会取到第一张。
+        // 本轮还没处理完（或处理失败）就用刚选的原图；一张都没选过才沿用旧照片。
+        let latestImage: UIImage?
+        if pickedImageToken == analysisToken {
+            latestImage = pickedImage ?? pendingPhoto
+        } else {
+            latestImage = pendingPhoto ?? pickedImage
+        }
         // 换了新图但编码失败时不能悄悄回退到旧照片，否则用户以为换上了
         let photo: Data?
-        if let pickedImage {
-            guard let jpeg = ImageStore.jpegData(from: pickedImage) else {
-                isSaving = false
-                saveError = "照片处理失败，请重新选择照片。"
-                return
-            }
-            photo = jpeg
-        } else if let pendingPhoto {
-            // 选过新图、但后台摆正 / 识别还没跑完就点了保存：用刚选的原图压 JPEG。
-            // 这里绝不能落到 existingPhoto —— 那会把旧照片当新照片存下去
-            guard let jpeg = ImageStore.jpegData(from: pendingPhoto) else {
+        if let latestImage {
+            guard let jpeg = ImageStore.jpegData(from: latestImage) else {
                 isSaving = false
                 saveError = "照片处理失败，请重新选择照片。"
                 return
