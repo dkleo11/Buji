@@ -18,4 +18,6 @@ backup_before_*/
 BUGFIX_REPORT*.md
 
 # ML 模型源文件：超 GitHub 100MB 限制，改为挂 Release 附件（见 README）
+# 本地模型源放 ml/models/，构建不含模型；运行时按需下载（ModelStore）
+ml/models/
 Buji/Resources/Models/

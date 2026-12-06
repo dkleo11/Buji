@@ -137,7 +137,7 @@
       </div>
     </div>
     <div class="meta">
-      <span class="pill">当前版本 <strong>1.1.0</strong>（build 3）</span>
+      <span class="pill">当前版本 <strong>1.2.0</strong>（build 4）</span>
       <span class="pill">iOS 17.0 或更高</span>
       <span class="pill">离线可用</span>
     </div>
@@ -154,22 +154,22 @@
     <p>布迹通过 AltStore 侧载安装（未签名版本，用你自己的 Apple ID 重签）。</p>
     <ol class="steps">
       <li>在 AltStore 中打开「Sources」，添加软件源地址：<br><code>https://dkleo11.github.io/Buji/source.json</code></li>
-      <li>在源内找到「布迹」，点下载安装；已安装过的话点「更新」即可升到 1.1.0。</li>
+      <li>在源内找到「布迹」，点下载安装；已安装过的话点「更新」即可升到 1.2.0。安装包约 1.2 MB，识别模型按需下载。</li>
     </ol>
     <p class="note">通过 AltStore 安装的应用需要按 AltStore 的机制定期刷新，否则会过期无法打开。这是侧载方式的限制，与布迹本身无关。</p>
   </section>
 
   <section>
-    <h2>本次更新<span class="tag">1.1.0</span></h2>
-    <p>这次只加了一个功能：自动检查更新。</p>
+    <h2>本次更新<span class="tag">1.2.0</span></h2>
+    <p>安装包从 211 MB 缩到约 1.2 MB：识别模型改为按需下载。</p>
     <div class="changes">
       <div class="change">
-        <h3>打开 App 自动检查新版本</h3>
-        <p>以前想知道有没有新版，要自己打开软件源刷新。现在设置 › 更新里「自动检查更新」默认开启：每次打开布迹会静默检查一次，有新版本弹一次提示，同一版本只提示一次，不会每次打开都弹。</p>
+        <h3>识别模型按需下载，安装和更新快得多</h3>
+        <p>以前约 200 MB 的识别模型直接打进安装包，每次更新都要重新下载。现在安装包只有约 1.2 MB；第一次打开布迹会问一次是否下载识别模型，之后随时可以在「设置 › 数据管理 › 识别模型」下载。</p>
       </div>
       <div class="change">
-        <h3>也可以手动检查</h3>
-        <p>设置 › 更新里点「立即检查更新」，已是最新会明确告诉你；有新版会弹出更新提示。只提示，不会自动下载或安装，也不会因为检查更新上传任何使用数据。</p>
+        <h3>新增布料页的下载提示</h3>
+        <p>打开「新增布料」时如果模型还没下载，表单里有一张提示卡和下载按钮——下载后选照片即可自动识别颜色和花纹，无需手动填写。模型只下载一次，之后完全离线识别；删除后需要时可重新下载。</p>
       </div>
     </div>
   </section>
@@ -222,7 +222,7 @@
       <a href="https://github.com/dkleo11/Buji">GitHub 仓库</a>
       <a href="https://github.com/dkleo11/Buji/issues">问题反馈</a>
     </div>
-    <p class="fine">版本 1.1.0（build 3）· 需要 iOS 17.0 或更高版本 · 不含任何统计上报；除更新检查外不发起网络请求，数据仅存储在设备本地。</p>
+    <p class="fine">版本 1.2.0（build 4）· 需要 iOS 17.0 或更高版本 · 不含任何统计上报；除更新检查与识别模型下载外不发起网络请求，数据仅存储在设备本地。</p>
   </footer>
 
 </div>

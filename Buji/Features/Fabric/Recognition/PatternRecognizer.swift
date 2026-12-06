@@ -80,13 +80,22 @@ enum PatternRecognizer {
             urls = (o.s0, o.s1)
         } else {
             urls = (
-                Bundle.main.url(forResource: modelNames.s0, withExtension: "mlmodelc"),
-                Bundle.main.url(forResource: modelNames.s1, withExtension: "mlmodelc")
+                ModelStore.installedModelURL(named: modelNames.s0)
+                    ?? Bundle.main.url(forResource: modelNames.s0, withExtension: "mlmodelc"),
+                ModelStore.installedModelURL(named: modelNames.s1)
+                    ?? Bundle.main.url(forResource: modelNames.s1, withExtension: "mlmodelc")
             )
         }
         let pair = (load(urls.0), load(urls.1))
         loaded = pair
         return pair
+    }
+
+    /// 模型按需下载完成后调用：清缓存，下次加载走新位置
+    static func invalidateCache() {
+        lock.lock()
+        loaded = nil
+        lock.unlock()
     }
 
     /// 至少一个模型可用

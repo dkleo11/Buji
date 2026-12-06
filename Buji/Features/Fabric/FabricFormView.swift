@@ -47,6 +47,8 @@ struct FabricFormView: View {
     @State private var analysisToken = 0
 
     @State private var showSizeAlert = false
+    /// 识别模型下载状态（未下载时在「颜色与花纹」区显示下载提示）
+    @ObservedObject private var modelStore: ModelStore
     /// 防连点：保存到收起动画之间按钮仍可点，重复插入会多一条布料
     @State private var isSaving = false
     /// 保存失败时告诉用户，而不是静默收起表单丢内容
@@ -55,6 +57,7 @@ struct FabricFormView: View {
 
     init(fabric: Fabric?) {
         self.fabric = fabric
+        _modelStore = ObservedObject(wrappedValue: ModelStore.shared)
         _name = State(initialValue: fabric?.name ?? "")
         _notes = State(initialValue: fabric?.notes ?? "")
         _lengthCm = State(initialValue: fabric?.lengthCm ?? 0)
@@ -92,6 +95,7 @@ struct FabricFormView: View {
                 }
 
                 Section("颜色与花纹") {
+                    modelDownloadBanner
                     detectionRow
                     if !patternChips.isEmpty {
                         patternChipsRow
@@ -191,6 +195,57 @@ struct FabricFormView: View {
     }
 
     // MARK: - 照片区
+
+    /// 识别模型未就绪时的下载提示（内嵌卡片，不弹窗；下载完成后自动消失，选图即自动识别）
+    @ViewBuilder
+    private var modelDownloadBanner: some View {
+        switch modelStore.phase {
+        case .installed:
+            EmptyView()
+        case .missing:
+            VStack(alignment: .leading, spacing: 8) {
+                Label("自动识别未就绪", systemImage: "arrow.down.circle")
+                    .font(.subheadline.weight(.medium))
+                Text("下载识别模型（约 \(ModelStore.estimatedSizeMB) MB）后，选照片即可自动识别颜色和花纹，无需手动填写。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Button("下载识别模型") { modelStore.downloadAndInstall() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+            }
+            .padding(.vertical, 4)
+        case .downloading(let progress):
+            VStack(alignment: .leading, spacing: 8) {
+                Text("正在下载识别模型…")
+                    .font(.footnote)
+                ProgressView(value: progress)
+                Text("\(Int(progress * 100))%")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 4)
+        case .installing:
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("正在安装…")
+                    .font(.footnote)
+            }
+            .padding(.vertical, 4)
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 8) {
+                Text("识别模型下载失败")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.red)
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button("重试") { modelStore.downloadAndInstall() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+            }
+            .padding(.vertical, 4)
+        }
+    }
 
     private var photoPreview: some View {
         ZStack {

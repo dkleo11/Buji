@@ -1,0 +1,152 @@
+import Foundation
+import Compression
+
+/// 极简 zip 解压：只支持 store（method 0）与 deflate（method 8）条目，不带加密。
+/// 模型包由 `zip -0` 打包（store 模式，权重本身压不动），所以主路径其实只有 method 0；
+/// 保留 deflate 分支是为了万一换打包工具也不至于全挂。
+enum ZipExtractor {
+    struct Entry {
+        let name: String
+        let method: UInt16
+        let compressedSize: Int
+        let uncompressedSize: Int
+        let localHeaderOffset: Int
+    }
+
+    static func extract(_ data: Data, to dir: URL) throws {
+        let entries = try centralDirectory(in: data)
+        let fm = FileManager.default
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        for entry in entries {
+            // 目录条目
+            if entry.name.hasSuffix("/") {
+                try? fm.createDirectory(at: dir.appendingPathComponent(entry.name), withIntermediateDirectories: true)
+                continue
+            }
+            guard let payload = payload(for: entry, in: data) else {
+                throw ZipError.badEntry(entry.name)
+            }
+            let dest = dir.appendingPathComponent(entry.name)
+            try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try payload.write(to: dest, options: .atomic)
+        }
+    }
+
+    enum ZipError: Error {
+        case notZip
+        case badEntry(String)
+    }
+
+    // MARK: - 解析
+
+    private static func centralDirectory(in data: Data) throws -> [Entry] {
+        // 从尾部找 EOCD（签名 0x06054b50），最多回退 64KB + 22 字节
+        guard let eocdOffset = lastOccurrence(of: [0x50, 0x4B, 0x05, 0x06], in: data) else {
+            throw ZipError.notZip
+        }
+        guard let entryCount = data.u16(eocdOffset + 10),
+              let cdOffset = data.u32(eocdOffset + 16) else {
+            throw ZipError.notZip
+        }
+
+        var entries: [Entry] = []
+        var cursor = Int(cdOffset)
+        for _ in 0..<entryCount {
+            guard data.u32(cursor) == 0x02014b50 else { throw ZipError.notZip }
+            guard let method = data.u16(cursor + 10),
+                  let compressedSize = data.u32(cursor + 20).map(Int.init),
+                  let uncompressedSize = data.u32(cursor + 24).map(Int.init),
+                  let nameLen = data.u16(cursor + 28).map(Int.init),
+                  let extraLen = data.u16(cursor + 30).map(Int.init),
+                  let commentLen = data.u16(cursor + 32).map(Int.init),
+                  let localOffset = data.u32(cursor + 42).map(Int.init) else {
+                throw ZipError.notZip
+            }
+            let nameStart = cursor + 46
+            let nameEnd = nameStart + nameLen
+            guard nameEnd <= data.count else { throw ZipError.badEntry("<name>") }
+            let name = String(data: data.subdata(in: nameStart..<nameEnd), encoding: .utf8) ?? ""
+            entries.append(Entry(
+                name: name,
+                method: method,
+                compressedSize: compressedSize,
+                uncompressedSize: uncompressedSize,
+                localHeaderOffset: localOffset
+            ))
+            cursor = nameEnd + extraLen + commentLen
+        }
+        return entries
+    }
+
+    private static func payload(for entry: Entry, in data: Data) -> Data? {
+        let offset = entry.localHeaderOffset
+        guard data.u32(offset) == 0x04034b50,
+              let nameLen = data.u16(offset + 26).map(Int.init),
+              let extraLen = data.u16(offset + 28).map(Int.init) else { return nil }
+        let start = offset + 30 + nameLen + extraLen
+        let end = start + entry.compressedSize
+        guard start >= 0, end <= data.count else { return nil }
+
+        switch entry.method {
+        case 0: // store
+            return data.subdata(in: start..<end)
+        case 8: // deflate（raw deflate stream，用 COMPRESSION_ZLIB 解）
+            return inflate(data.subdata(in: start..<end), expectedSize: entry.uncompressedSize)
+        default:
+            return nil
+        }
+    }
+
+    private static func inflate(_ compressed: Data, expectedSize: Int) -> Data? {
+        guard expectedSize > 0 else { return Data() }
+        var out = Data(count: expectedSize)
+        let written = out.withUnsafeMutableBytes { dst -> Int in
+            compressed.withUnsafeBytes { src -> Int in
+                guard let srcBase = src.baseAddress, let dstBase = dst.baseAddress else { return 0 }
+                let dstCap = dst.count
+                return compression_decode_buffer(
+                    dstBase.assumingMemoryBound(to: UInt8.self), dstCap,
+                    srcBase.assumingMemoryBound(to: UInt8.self), src.count,
+                    nil,
+                    COMPRESSION_ZLIB
+                )
+            }
+        }
+        guard written == expectedSize else { return nil }
+        return out
+    }
+
+    private static func lastOccurrence(of pattern: [UInt8], in data: Data) -> Int? {
+        guard data.count >= pattern.count else { return nil }
+        let searchStart = max(0, data.count - (65536 + pattern.count + 22))
+        var index = data.count - pattern.count
+        while index >= searchStart {
+            if data[index] == pattern[0] {
+                var match = true
+                for i in 1..<pattern.count where data[index + i] != pattern[i] {
+                    match = false
+                    break
+                }
+                if match { return index }
+            }
+            index -= 1
+        }
+        return nil
+    }
+}
+
+private extension Data {
+    func u16(_ offset: Int) -> UInt16? {
+        guard offset >= 0, offset + 2 <= count else { return nil }
+        return UInt16(self[offset]) | (UInt16(self[offset + 1]) << 8)
+    }
+
+    func u32(_ offset: Int) -> UInt32? {
+        guard offset >= 0, offset + 4 <= count else { return nil }
+        return UInt32(self[offset])
+            | (UInt32(self[offset + 1]) << 8)
+            | (UInt32(self[offset + 2]) << 16)
+            | (UInt32(self[offset + 3]) << 24)
+    }
+}

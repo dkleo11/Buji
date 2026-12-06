@@ -4,7 +4,7 @@
 
 ## 功能
 
-- 📷 拍照 / 选图，自动识别布料颜色与花纹类型（Core ML，完全离线）
+- 📷 拍照 / 选图，自动识别布料颜色与花纹类型（Core ML；识别模型按需下载一次，之后完全离线）
 - 🗂️ 布料库管理：收藏、备注、筛选、排序，记录尺寸与价格并实时计算剩余面积与剩余价值
 - 🧵 辅料管理：按米或按个记录单价与库存，随时估算成本
 - ✂️ 作品记录：记下制作日期、时长、用了哪块布多少面积、用了哪些辅料，自动算出总成本；「用后废弃」的碎布成本一并计入
@@ -16,7 +16,7 @@
 
 ## 版本
 
-当前版本 **1.1.0**（build 3）。更新内容见 [RELEASE_NOTES_1.1.0.md](RELEASE_NOTES_1.1.0.md)。
+当前版本 **1.2.0**（build 4）。更新内容见 [RELEASE_NOTES_1.2.0.md](RELEASE_NOTES_1.2.0.md)。
 
 ## 安装
 
@@ -38,9 +38,11 @@ ML 部分只包含代码；数据集、虚拟环境与训练产物不入库。
 
 ### Core ML 模型
 
-App 依赖三个 Core ML 模型（FabricPatternNet、MobileClipS0Image、MobileClipS1Image），因超过 GitHub 仓库文件限制，模型源文件（`.mlpackage`）不进 git，挂在 [Release 附件](https://github.com/dkleo11/Buji/releases) `Buji-Models-<版本>.zip`。构建前解压到 `Buji/Resources/Models/` 即可。
+App 依赖三个 Core ML 模型（FabricPatternNet、MobileClipS0Image、MobileClipS1Image）。自 1.2.0 起模型不进安装包，运行时按需下载：首次需要时从模型仓库 [`dkleo11/buji-coreml-model`](https://github.com/dkleo11/buji-coreml-model) 的 Release `models-1.0.0` 下载 `Buji-RecognitionModels-1.0.0.zip`（含三个 .mlmodelc），解压到 Application Support/BujiModels/，之后完全离线。下载、进度与删除入口见 `ModelStore.swift` 与「设置 › 数据管理 › 识别模型」。
 
-模型自 1.0.0 起未改动，1.0.1 沿用 [`Buji-Models-1.0.0.zip`](https://github.com/dkleo11/Buji/releases/download/v1.0.0/Buji-Models-1.0.0.zip)，无需重复下载新附件。
+模型源文件（`.mlpackage`）超过 GitHub 仓库文件限制，不进 git，本地放 `ml/models/`（已 gitignore）。旧打包附件 `Buji-Models-1.0.0.zip`（.mlpackage 版）仍挂在 v1.0.0 Release。
+
+模型自 1.0.0 起未改动：1.2.0 只是换了分发方式（mlpackage 进包 → mlmodelc 按需下载），识别效果不变。
 
 ## 构建
 

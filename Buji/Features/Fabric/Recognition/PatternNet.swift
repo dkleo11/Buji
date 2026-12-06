@@ -25,6 +25,13 @@ enum PatternNet {
         loaded = nil
     }
 
+    /// 模型按需下载完成后调用：清缓存，下次加载走新位置
+    static func invalidateCache() {
+        lock.lock()
+        loaded = nil
+        lock.unlock()
+    }
+
     /// 整个进程只加载一次；不在包里 / 编译失败都返回 nil
     static var model: VNCoreMLModel? {
         lock.lock()
@@ -34,7 +41,8 @@ enum PatternNet {
         if let o = overrideURL {
             url = o
         } else {
-            url = Bundle.main.url(forResource: modelName, withExtension: "mlmodelc")
+            url = ModelStore.installedModelURL(named: modelName)
+                ?? Bundle.main.url(forResource: modelName, withExtension: "mlmodelc")
                 ?? Bundle.main.url(forResource: modelName, withExtension: "mlpackage")
         }
         var compiled = url

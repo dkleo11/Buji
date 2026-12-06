@@ -18,6 +18,9 @@ struct SettingsDataView: View {
     /// 失败提示用红色，绿底对勾会让人以为清空成功了
     @State private var toastStyle: ToastStyle = .success
     @State private var confirm: ClearTarget?
+    @State private var confirmRemoveModels = false
+    /// 识别模型按需下载状态
+    @ObservedObject private var modelStore = ModelStore.shared
 
     var body: some View {
         List {
@@ -38,9 +41,73 @@ struct SettingsDataView: View {
             } footer: {
                 Text("清空后无法恢复。清空作品不会自动返还布料剩余面积与辅料库存。")
             }
+
+            Section {
+                modelStatusRow
+            } header: {
+                Text("识别模型")
+            } footer: {
+                Text("拍照自动识别颜色与花纹所需，下载一次后完全离线使用。")
+            }
         }
         .navigationTitle("数据管理")
         .toast($toast, style: toastStyle)
+    }
+
+    /// 识别模型状态行：未装下载 / 进度 / 失败重试 / 已装删除
+    @ViewBuilder
+    private var modelStatusRow: some View {
+        switch modelStore.phase {
+        case .installed:
+            LabeledContent("识别模型", value: "已安装")
+            Button(role: .destructive) {
+                confirmRemoveModels = true
+            } label: {
+                Text("删除识别模型")
+            }
+            .confirmationDialog(
+                "删除识别模型？",
+                isPresented: $confirmRemoveModels,
+                titleVisibility: .visible
+            ) {
+                Button("删除", role: .destructive) {
+                    modelStore.removeInstalledModels()
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("删除后自动识别不可用，可随时重新下载。")
+            }
+        case .missing:
+            Button {
+                modelStore.downloadAndInstall()
+            } label: {
+                LabeledContent("下载识别模型（约 \(ModelStore.estimatedSizeMB) MB）", value: "未安装")
+            }
+        case .downloading(let progress):
+            VStack(alignment: .leading, spacing: 6) {
+                Text("正在下载识别模型…")
+                    .font(.footnote)
+                ProgressView(value: progress)
+                Text("\(Int(progress * 100))% · 可离开本页，下载在后台继续")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Button("取消") { modelStore.cancelDownload() }
+                    .font(.footnote)
+            }
+        case .installing:
+            LabeledContent("识别模型", value: "正在安装…")
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 6) {
+                Text("下载失败")
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                Text(message)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Button("重试") { modelStore.downloadAndInstall() }
+                    .font(.footnote)
+            }
+        }
     }
 
     private func clearRow(_ title: String, detail: String, target: ClearTarget) -> some View {
