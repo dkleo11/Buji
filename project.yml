@@ -18,8 +18,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.leo.buji
-        MARKETING_VERSION: "1.0.1"
-        CURRENT_PROJECT_VERSION: "2"
+        MARKETING_VERSION: "1.1.0"
+        CURRENT_PROJECT_VERSION: "3"
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -40,4 +40,7 @@ targets:
           - UIInterfaceOrientationPortrait
         NSCameraUsageDescription: 拍摄布料照片，用于自动识别布料的颜色与花纹。
         NSPhotoLibraryUsageDescription: 从相册选择布料或作品照片。
+        # 只放行本机 HTTP（开发联调本地 mock 更新源用），公网仍强制 HTTPS
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         ITSAppUsesNonExemptEncryption: false

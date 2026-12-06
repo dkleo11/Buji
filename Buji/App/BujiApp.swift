@@ -31,6 +31,7 @@ struct BujiApp: App {
         WindowGroup {
             RootTabView(storageWarning: storageWarning)
                 .modifier(AppearanceModifier())
+                .modifier(UpdateCheckLifecycle())
         }
         .modelContainer(container)
     }

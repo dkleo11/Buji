@@ -11,6 +11,16 @@
   ],
   "news": [
     {
+      "title": "布迹 1.1.0：自动检查更新",
+      "identifier": "buji-1.1.0-release",
+      "caption": "打开布迹会自动检查新版本，发现更新提示一次；设置 › 更新里也可以手动检查。",
+      "date": "2026-12-06T05:17:09Z",
+      "tintColor": "#A0664A",
+      "notify": true,
+      "appID": "com.leo.buji",
+      "url": "https://github.com/dkleo11/Buji/releases/tag/v1.1.0"
+    },
+    {
       "title": "布迹 1.0.1：成本不再被改价改写",
       "identifier": "buji-1.0.1-release",
       "caption": "编辑作品时沿用保存时的布料单价；表单不再四舍五入你的数字；选完照片立刻保存也不会丢图。",
@@ -27,18 +37,42 @@
       "bundleIdentifier": "com.leo.buji",
       "developerName": "dkleo11",
       "subtitle": "拍照识别布料颜色与花纹",
-      "localizedDescription": "布迹是一款面向布料爱好者的记录应用。拍摄或选择布料照片，App 自动识别其颜色与花纹类型（完全离线的 Core ML 识别），并帮你管理布料收藏、辅料与缝纫作品。\n\n主要功能：\n\n• 布料识别：拍照/选图自动识别颜色（含中文名称）与花纹类型，无需网络。\n• 布料库：收藏、备注、筛选与排序，掌握自己的布料库存。\n• 辅料管理：辅料记录与成本计算。\n• 作品记录：记录每件作品用了哪块布、用量与用途。\n• 数据管理：本地备份与恢复。\n• 外观：深浅色模式与备选应用图标切换。\n\n隐私：不含任何遥测或第三方网络请求，数据仅存储在设备本地。\n\n系统要求：iOS 17.0 或更高版本，支持 iPhone。本应用通过 AltStore 以本地开发签名方式安装，需按 AltStore 机制定期刷新。",
+      "localizedDescription": "布迹是一款面向布料爱好者的记录应用。拍摄或选择布料照片，App 自动识别其颜色与花纹类型（完全离线的 Core ML 识别），并帮你管理布料收藏、辅料与缝纫作品。\n\n主要功能：\n\n• 布料识别：拍照/选图自动识别颜色（含中文名称）与花纹类型，无需网络。\n• 布料库：收藏、备注、筛选与排序，掌握自己的布料库存。\n• 辅料管理：辅料记录与成本计算。\n• 作品记录：记录每件作品用了哪块布、用量与用途。\n• 数据管理：本地备份与恢复。\n• 更新检查：打开 App 自动检查新版本，发现更新提示一次（默认开启，可关闭）。\n• 外观：深浅色模式与备选应用图标切换。\n\n隐私：不含任何遥测；除更新检查外不发起网络请求，数据仅存储在设备本地。\n\n系统要求：iOS 17.0 或更高版本，支持 iPhone。本应用通过 AltStore 以本地开发签名方式安装，需按 AltStore 机制定期刷新。",
       "iconURL": "https://dkleo11.github.io/Buji/icon.png",
       "tintColor": "#A0664A",
       "category": "lifestyle",
       "screenshots": {
         "iphone": [
-          { "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-01-fabric.png", "width": 1206, "height": 2622 },
-          { "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-02-detail.png", "width": 1206, "height": 2622 },
-          { "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-03-supplies.png", "width": 1206, "height": 2622 },
-          { "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-04-works.png", "width": 1206, "height": 2622 },
-          { "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-05-cost.png", "width": 1206, "height": 2622 },
-          { "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-06-settings.png", "width": 1206, "height": 2622 }
+          {
+            "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-01-fabric.png",
+            "width": 1206,
+            "height": 2622
+          },
+          {
+            "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-02-detail.png",
+            "width": 1206,
+            "height": 2622
+          },
+          {
+            "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-03-supplies.png",
+            "width": 1206,
+            "height": 2622
+          },
+          {
+            "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-04-works.png",
+            "width": 1206,
+            "height": 2622
+          },
+          {
+            "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-05-cost.png",
+            "width": 1206,
+            "height": 2622
+          },
+          {
+            "imageURL": "https://dkleo11.github.io/Buji/screenshots/iphone-06-settings.png",
+            "width": 1206,
+            "height": 2622
+          }
         ]
       },
       "appPermissions": {
@@ -49,6 +83,15 @@
         }
       },
       "versions": [
+        {
+          "version": "1.1.0",
+          "buildVersion": "3",
+          "date": "2026-12-06T05:17:09Z",
+          "downloadURL": "https://github.com/dkleo11/Buji/releases/download/v1.1.0/Buji-1.1.0.ipa",
+          "size": 221767820,
+          "localizedDescription": "新增自动检查更新：打开 App 自动检查新版本，发现更新提示一次（同一版本只提示一次）；设置里可以手动检查。只提示，不会自动下载或安装。",
+          "minOSVersion": "17.0"
+        },
         {
           "version": "1.0.1",
           "buildVersion": "2",
