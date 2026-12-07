@@ -56,6 +56,8 @@ struct FabricFormView: View {
     @State private var showSizeAlert = false
     /// 识别模型下载状态（未下载时在「颜色与花纹」区显示下载提示）
     @ObservedObject private var modelStore: ModelStore
+    /// 手动下载 / 导入模型包的说明页
+    @State private var showImportSheet = false
     /// 防连点：保存到收起动画之间按钮仍可点，重复插入会多一条布料
     @State private var isSaving = false
     /// 保存失败时告诉用户，而不是静默收起表单丢内容
@@ -108,9 +110,18 @@ struct FabricFormView: View {
                         patternChipsRow
                     }
                     if patternUnavailable {
-                        Text("花纹模型未加载，已用系统分类器粗略判断")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(ModelStore.allModelsInstalled
+                                 ? "识别模型无法正常使用，已用系统分类器粗略判断"
+                                 : "花纹模型未加载，已用系统分类器粗略判断")
+                            if ModelStore.allModelsInstalled {
+                                // 文件在但加载失败（损坏 / 被替换）：引导重新导入，而不是让用户以为模型没下载
+                                Button("重新导入模型包") { showImportSheet = true }
+                                    .font(.footnote)
+                            }
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     }
                     HStack {
                         Text("颜色名")
@@ -187,6 +198,9 @@ struct FabricFormView: View {
                     onCancel: { showCamera = false }
                 )
             }
+            .sheet(isPresented: $showImportSheet) {
+                ModelImportSheet()
+            }
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
                 // 轮次在这里就定下：iCloud 照片加载可能很慢，等加载完成再定轮次的话，
@@ -231,9 +245,16 @@ struct FabricFormView: View {
                 Text("下载识别模型（约 \(ModelStore.estimatedSizeMB) MB）后，选照片即可自动识别颜色和花纹，无需手动填写。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Button("下载识别模型") { modelStore.downloadAndInstall() }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                HStack(spacing: 12) {
+                    Button("下载识别模型") { modelStore.downloadAndInstall() }
+                        .buttonStyle(.borderedProminent)
+                    Button("手动导入") { showImportSheet = true }
+                        .buttonStyle(.bordered)
+                }
+                .controlSize(.small)
+                Text("下载失败时，可从 GitHub 下载模型包后手动导入。")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
         case .downloading(let progress):
@@ -261,9 +282,13 @@ struct FabricFormView: View {
                 Text(message)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Button("重试") { modelStore.downloadAndInstall() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                HStack(spacing: 12) {
+                    Button("重试") { modelStore.downloadAndInstall() }
+                        .buttonStyle(.bordered)
+                    Button("手动导入") { showImportSheet = true }
+                        .buttonStyle(.bordered)
+                }
+                .controlSize(.small)
             }
             .padding(.vertical, 4)
         }

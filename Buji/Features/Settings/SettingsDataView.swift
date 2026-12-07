@@ -19,6 +19,8 @@ struct SettingsDataView: View {
     @State private var toastStyle: ToastStyle = .success
     @State private var confirm: ClearTarget?
     @State private var confirmRemoveModels = false
+    /// 手动导入模型包的说明页
+    @State private var showImportSheet = false
     /// 识别模型按需下载状态
     @ObservedObject private var modelStore = ModelStore.shared
 
@@ -47,11 +49,14 @@ struct SettingsDataView: View {
             } header: {
                 Text("识别模型")
             } footer: {
-                Text("拍照自动识别颜色与花纹所需，下载一次后完全离线使用。")
+                Text("拍照自动识别颜色与花纹所需，下载一次后完全离线使用。下载失败时，可在 GitHub（dkleo11/buji-coreml-model）手动下载 \(ModelStore.manualDownloadFileName)，用「从文件导入」选中它，无需解压。")
             }
         }
         .navigationTitle("数据管理")
         .toast($toast, style: toastStyle)
+        .sheet(isPresented: $showImportSheet) {
+            ModelImportSheet()
+        }
     }
 
     /// 识别模型状态行：未装下载 / 进度 / 失败重试 / 已装删除
@@ -83,6 +88,11 @@ struct SettingsDataView: View {
             } label: {
                 LabeledContent("下载识别模型（约 \(ModelStore.estimatedSizeMB) MB）", value: "未安装")
             }
+            Button {
+                showImportSheet = true
+            } label: {
+                Label("从文件导入模型包", systemImage: "square.and.arrow.down")
+            }
         case .downloading(let progress):
             VStack(alignment: .leading, spacing: 6) {
                 Text("正在下载识别模型…")
@@ -104,6 +114,8 @@ struct SettingsDataView: View {
                 Text(message)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                Button("从文件导入模型包") { showImportSheet = true }
+                    .font(.footnote)
                 Button("重试") { modelStore.downloadAndInstall() }
                     .font(.footnote)
             }

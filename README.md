@@ -38,11 +38,13 @@ ML 部分只包含代码；数据集、虚拟环境与训练产物不入库。
 
 ### Core ML 模型
 
-App 依赖三个 Core ML 模型（FabricPatternNet、MobileClipS0Image、MobileClipS1Image）。自 1.2.0 起模型不进安装包，运行时按需下载：首次需要时从模型仓库 [`dkleo11/buji-coreml-model`](https://github.com/dkleo11/buji-coreml-model) 的 Release `models-1.0.0` 下载 `Buji-RecognitionModels-1.0.0.zip`（含三个 .mlmodelc），解压到 Application Support/BujiModels/，之后完全离线。下载、进度与删除入口见 `ModelStore.swift` 与「设置 › 数据管理 › 识别模型」。
+App 依赖三个 Core ML 模型（FabricPatternNet、MobileClipS0Image、MobileClipS1Image）。自 1.2.0 起模型不进安装包，运行时按需下载：首次需要时从模型仓库 [`dkleo11/buji-coreml-model`](https://github.com/dkleo11/buji-coreml-model) 的 Release `models-1.0.0` 下载 `Buji-RecognitionModels-1.0.0.zip`（含三个 .mlmodelc），解压到 Application Support/BujiModels/，之后完全离线。
+
+下载不到时也支持手动安装（1.3.0 起）：用 Safari 打开上面同一 Release 页，在 Assets 里下载 `Buji-RecognitionModels-1.0.0.zip`，回到 App 点「设置 › 数据管理 › 从文件导入模型包」选中该 zip（不用解压；已解压的文件夹也可以）。导入时会校验三个模型是否齐全、能否被 Core ML 加载，失败会提示且不覆盖已装模型。入口与实现见 `ModelStore.swift`、`ModelImportSheet.swift`。
 
 模型源文件（`.mlpackage`）超过 GitHub 仓库文件限制，不进 git，本地放 `ml/models/`（已 gitignore）。旧打包附件 `Buji-Models-1.0.0.zip`（.mlpackage 版）仍挂在 v1.0.0 Release。
 
-模型自 1.0.0 起未改动：1.2.0 只是换了分发方式（mlpackage 进包 → mlmodelc 按需下载），识别效果不变。
+模型自 1.0.0 起未改动：1.2.0 只是换了分发方式（mlpackage 进包 → mlmodelc 按需下载），1.3.0 增加了手动导入通道，识别效果不变。
 
 ## 构建
 
