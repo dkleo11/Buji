@@ -11,6 +11,16 @@
   ],
   "news": [
     {
+      "title": "布迹 1.3.0：识别模型下载失败也能手动安装",
+      "identifier": "buji-1.3.0-release",
+      "caption": "新增手动下载与导入：从 GitHub 下载模型包 zip，App 自动解压并校验后安装；包不完整或无法加载会提示，不会装坏。",
+      "date": "2026-12-07T00:59:00Z",
+      "tintColor": "#A0664A",
+      "notify": true,
+      "appID": "com.leo.buji",
+      "url": "https://github.com/dkleo11/Buji/releases/tag/v1.3.0"
+    },
+    {
       "title": "布迹 1.2.0：安装包瘦身，识别模型按需下载",
       "identifier": "buji-1.2.0-release",
       "caption": "安装包从 211 MB 缩到约 1.2 MB；识别模型首次使用时下载一次，之后完全离线；顺手修复选图竞态与数值防护等一批问题。",
@@ -47,7 +57,7 @@
       "bundleIdentifier": "com.leo.buji",
       "developerName": "dkleo11",
       "subtitle": "拍照识别布料颜色与花纹",
-      "localizedDescription": "布迹是一款面向布料爱好者的记录应用。拍摄或选择布料照片，App 自动识别其颜色与花纹类型（完全离线的 Core ML 识别），并帮你管理布料收藏、辅料与缝纫作品。\n\n主要功能：\n\n• 布料识别：拍照/选图自动识别颜色（含中文名称）与花纹类型；识别模型（约 210 MB）首次使用时下载一次，之后完全离线识别。\n• 布料库：收藏、备注、筛选与排序，掌握自己的布料库存。\n• 辅料管理：辅料记录与成本计算。\n• 作品记录：记录每件作品用了哪块布、用量与用途。\n• 数据管理：本地备份与恢复。\n• 更新检查：打开 App 自动检查新版本，发现更新提示一次（默认开启，可关闭）。\n• 外观：深浅色模式与备选应用图标切换。\n\n隐私：不含任何遥测；除更新检查与识别模型下载外不发起网络请求，数据仅存储在设备本地。\n\n系统要求：iOS 17.0 或更高版本，支持 iPhone。本应用通过 AltStore 以本地开发签名方式安装，需按 AltStore 机制定期刷新。",
+      "localizedDescription": "布迹是一款面向布料爱好者的记录应用。拍摄或选择布料照片，App 自动识别其颜色与花纹类型（完全离线的 Core ML 识别），并帮你管理布料收藏、辅料与缝纫作品。\n\n主要功能：\n\n• 布料识别：拍照/选图自动识别颜色（含中文名称）与花纹类型；识别模型（约 228 MB）首次使用时下载一次，之后完全离线识别；下载失败可从 GitHub 手动下载模型包后导入。\n• 布料库：收藏、备注、筛选与排序，掌握自己的布料库存。\n• 辅料管理：辅料记录与成本计算。\n• 作品记录：记录每件作品用了哪块布、用量与用途。\n• 数据管理：本地备份与恢复。\n• 更新检查：打开 App 自动检查新版本，发现更新提示一次（默认开启，可关闭）。\n• 外观：深浅色模式与备选应用图标切换。\n\n隐私：不含任何遥测；除更新检查与识别模型下载外不发起网络请求，数据仅存储在设备本地。\n\n系统要求：iOS 17.0 或更高版本，支持 iPhone。本应用通过 AltStore 以本地开发签名方式安装，需按 AltStore 机制定期刷新。",
       "iconURL": "https://dkleo11.github.io/Buji/icon.png",
       "tintColor": "#A0664A",
       "category": "lifestyle",
@@ -93,6 +103,15 @@
         }
       },
       "versions": [
+        {
+          "version": "1.3.0",
+          "buildVersion": "5",
+          "date": "2026-12-07T00:59:00Z",
+          "downloadURL": "https://github.com/dkleo11/Buji/releases/download/v1.3.0/Buji-1.3.0.ipa",
+          "size": 1305637,
+          "localizedDescription": "识别模型下载失败也能手动安装：首次启动提示、设置 › 数据管理新增「手动下载 / 从文件导入模型包」，按说明从 GitHub 下载 Buji-RecognitionModels-1.0.0.zip 后选中即可，不用解压（已解压的文件夹也可选）。导入前会校验三个模型是否齐全、能否被 Core ML 加载，失败会提示且不覆盖已装模型；识别时模型加载失败会明确提示并可重新导入。",
+          "minOSVersion": "17.0"
+        },
         {
           "version": "1.2.0",
           "buildVersion": "4",
