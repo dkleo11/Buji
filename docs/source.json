@@ -104,6 +104,15 @@
       },
       "versions": [
         {
+          "version": "1.3.1",
+          "buildVersion": "6",
+          "date": "2026-12-10T14:44:18Z",
+          "downloadURL": "https://github.com/dkleo11/Buji/releases/download/v1.3.1/Buji-1.3.1.ipa",
+          "size": 1518571,
+          "localizedDescription": "稳定性更新：大用量作品表单预览从约 1318 毫秒降到 0.4 毫秒，作品与辅料列表缩略图改为后台解码并缓存；模型下载或安装被中断后可恢复、可重试，手动导入模型包可以取消；备份过大、记录过多、文件损坏分开提示，打开数据管理不再把整库照片读进内存，删除失败会留在原页提示；修复识别概率含异常值时的排序错误与半透明照片取色偏差，提升图标选中描边对比度。",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.3.0",
           "buildVersion": "5",
           "date": "2026-12-07T00:59:00Z",
