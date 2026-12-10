@@ -60,24 +60,30 @@ struct FabricDetailView: View {
                             .overlay(Circle().strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5))
                         Text(fabric.colorName)
                     }
+                    // 色块是纯装饰，整行读成「颜色：红」而不是「圆圈、红」两个元素
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(fabric.colorName)
                 }
                 LabeledContent("分类", value: fabric.colorCategory)
                 LabeledContent("花纹") {
                     Label(fabric.pattern, systemImage: fabric.patternValue.symbol)
+                        // 花纹图标只是语义辅助，读屏只读花纹名，避免念出 SF Symbol 英文名
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(fabric.pattern)
                 }
             }
 
             Section("尺寸与价格") {
-                LabeledContent("尺寸", value: "\(Fmt.number(fabric.lengthCm)) × \(Fmt.number(fabric.widthCm)) cm")
-                LabeledContent("原面积", value: Fmt.area(fabric.originalAreaCm2))
-                LabeledContent("总价", value: Fmt.money(fabric.price))
-                LabeledContent("单价", value: Fmt.pricePerM2(fabric.pricePerCm2))
+                detailRow("尺寸", "\(Fmt.number(fabric.lengthCm)) × \(Fmt.number(fabric.widthCm)) cm")
+                detailRow("原面积", Fmt.area(fabric.originalAreaCm2))
+                detailRow("总价", Fmt.money(fabric.price))
+                detailRow("单价", Fmt.pricePerM2(fabric.pricePerCm2))
             }
 
             Section("使用情况") {
-                LabeledContent("已用面积", value: Fmt.area(fabric.usedAreaCm2))
-                LabeledContent("剩余面积", value: Fmt.area(fabric.remainingAreaCm2))
-                LabeledContent("剩余价值", value: Fmt.money(fabric.remainingValue))
+                detailRow("已用面积", Fmt.area(fabric.usedAreaCm2))
+                detailRow("剩余面积", Fmt.area(fabric.remainingAreaCm2))
+                detailRow("剩余价值", Fmt.money(fabric.remainingValue))
                 usedByWorks
             }
 
@@ -120,6 +126,7 @@ struct FabricDetailView: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
+                .accessibilityLabel("更多操作")
             }
         }
         .sheet(isPresented: $showEdit) {
@@ -144,9 +151,13 @@ struct FabricDetailView: View {
                 heroImage = nil
                 return
             }
-            heroImage = await Task.detached(priority: .userInitiated) {
+            let decoded = await Task.detached(priority: .userInitiated) {
                 ImageStore.thumbnail(from: data, maxSide: 400)
             }.value
+            // 照片被换掉 / 详情页已退出时 `.task(id:)` 会取消旧任务：旧解码结果直接丢弃，
+            // 否则旧图会在新任务之后回填，把刚换的照片盖回去
+            guard !Task.isCancelled else { return }
+            heroImage = decoded
         }
     }
 
@@ -154,36 +165,66 @@ struct FabricDetailView: View {
 
     @ViewBuilder
     private var hero: some View {
-        if let heroImage {
-            Image(uiImage: heroImage)
-                .resizable()
-                .scaledToFill()
-        } else {
-            ZStack {
-                fabric.swatchColor
-                Text(fabric.colorName)
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(fabric.swatchColor.relativeBrightness > 0.6 ? Color.black : Color.white)
+        Group {
+            if let heroImage {
+                Image(uiImage: heroImage)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    fabric.swatchColor
+                    Text(fabric.colorName)
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(fabric.swatchColor.relativeBrightness > 0.6 ? Color.black : Color.white)
+                        // 4:3 固定框内：大字号下允许换行并整体缩小，避免文字被框裁掉
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.5)
+                        .multilineTextAlignment(.center)
+                        .padding(10)
+                }
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("布料照片：\(fabric.colorName)，\(fabric.pattern)")
     }
 
     private var statusRow: some View {
-        HStack {
+        HStack(alignment: .firstTextBaseline) {
             Text("状态")
-            Spacer()
+                .fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 8)
             if fabric.isDiscarded {
                 // 旧备份 / 早期版本可能只有 isDiscarded、没有 discardedAt：不编造当天日期
                 Text(fabric.discardedAt.map { "已废弃 · \(Fmt.date($0))" } ?? "已废弃")
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("可用")
                     .foregroundStyle(Theme.accent)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
     // MARK: - 使用情况
+
+    /// 大字号（AX1–AX5）下 LabeledContent 的「标签 + 数值」挤在一行会把金额/面积压成两行或截断；
+    /// ViewThatFits 先按原生左右布局测量，放不下时退化为上下两行。普通字号外观不变。
+    private func detailRow(_ title: String, _ value: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            LabeledContent(title, value: value)
+                .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text(value)
+                    .minimumScaleFactor(0.8)
+            }
+        }
+    }
 
     private var usedByWorks: some View {
         let list = works
@@ -251,20 +292,26 @@ struct FabricDetailView: View {
         }
     }
 
-    /// 先退出详情页，等视图释放后再删，避免可见视图还引用着被删的对象
+    /// 先删除并保存成功，再退出详情页：save 失败时页面留着并弹失败提示。
+    /// 不能像旧实现那样先 dismiss 再延迟删除——删除失败时用户已经回到列表，只看到对象还在，却没有任何提示。
     private func deleteFabric() {
-        dismiss()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            // 这 0.4 秒里对象可能已被另一条路径删掉（重复点删除 / 别处清空）：
-            // 对已删对象再 delete 没有意义，跳过
-            guard !fabric.isDeleted, fabric.modelContext != nil else { return }
-            context.delete(fabric)
-            do {
-                try context.save()
-            } catch {
-                // 删除没写进库就撤回，别让已删对象留在 context 里被下一次 save 写盘
-                context.rollback()
-            }
+        // 已删对象（settings 清空 / 别处删除）再 delete 没有意义，直接退出
+        guard !isDetached else {
+            dismiss()
+            return
+        }
+        context.delete(fabric)
+        do {
+            try context.save()
+            dismiss()
+        } catch {
+            // 删除没写进库就撤回：对象仍留在库里，页面别退，方便用户重试并如实告知失败
+            context.rollback()
+            // 失败 save 会让被删对象暂时从同一 context 的查询结果里消失；处理后列表才能立刻看到它还在
+            context.processPendingChanges()
+            toastStyle = .failure
+            toast = "删除失败，请重试"
+            NSLog("FabricDetailView 删除布料失败：\(error)")
         }
     }
 }

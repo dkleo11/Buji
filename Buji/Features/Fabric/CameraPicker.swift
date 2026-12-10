@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import UIKit
 
@@ -9,7 +10,16 @@ struct CameraPicker: UIViewControllerRepresentable {
     var onCancel: () -> Void = {}
 
     static var isCameraAvailable: Bool {
-        UIImagePickerController.isSourceTypeAvailable(.camera)
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else { return false }
+        // 有相机硬件 ≠ 能取景：用户拒绝过相机权限、或被「屏幕使用时间」限制时，
+        // 直接 present .camera 只会得到一块黑屏（没有系统提示，也退不出去）。
+        // .notDetermined 仍算可用：第一次点「拍照」时由系统弹权限询问。
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .denied, .restricted:
+            return false
+        default:
+            return true
+        }
     }
 
     func makeUIViewController(context: Context) -> UIImagePickerController {

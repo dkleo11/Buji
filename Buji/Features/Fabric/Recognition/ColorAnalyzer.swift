@@ -255,17 +255,20 @@ enum ColorAnalyzer {
         let n = min(lab.count, weight.count)
         guard n > 0 else { return [] }
 
-        // 步长采样
-        let stride = max(1, n / o.maxSamples)
+        // 步长采样（Options 是公开入口：maxSamples <= 0 会在 n / maxSamples 处 Int 除零崩溃；
+        // 0 / 负数按「不限样本」处理，等价于逐像素扫描，既保留旧负值行为又不会静默丢样本）
+        let sampleCap = o.maxSamples > 0 ? o.maxSamples : n
+        let stride = max(1, n / sampleCap)
         var idx = [Int]()
-        idx.reserveCapacity(min(n, o.maxSamples) + 1)
+        idx.reserveCapacity(min(n, sampleCap) + 1)
         var i = 0
         while i < n {
             if weight[i] > 0 { idx.append(i) }
             i += stride
         }
         guard !idx.isEmpty else { return [] }
-        let k = min(o.clusters, idx.count)
+        // k 至少 1：clusters <= 0 时 0..<k 是非法 Range（或 k=0 时下面 sumL[best] 越界）会直接崩
+        let k = min(max(1, o.clusters), idx.count)
 
         idx.sort { lab[$0].L < lab[$1].L }
         var centers: [Lab] = (0..<k).map { lab[idx[(idx.count * (2 * $0 + 1)) / (2 * k)]] }

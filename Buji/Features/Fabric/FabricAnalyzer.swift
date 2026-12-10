@@ -88,8 +88,17 @@ enum FabricAnalyzer {
         pixels.reserveCapacity(tw * th)
         var i = 0
         while i + 3 < buf.count {
-            if buf[i + 3] >= 128 {
-                pixels.append(RGB(r: Double(buf[i]) / 255, g: Double(buf[i + 1]) / 255, b: Double(buf[i + 2]) / 255))
+            let alpha = buf[i + 3]
+            if alpha >= 128 {
+                // CGContext 输出的是预乘 alpha：半透明像素的 RGB 已乘过 a/255，
+                // 直接当颜色用会把 alpha 128 的纯红算成暗红 #800000。这里反预乘回真实颜色
+                // （与 ColorAnalyzer.labPixels 的做法一致），越界分量截断到 1
+                let k = alpha == 255 ? 1 : 255 / Double(alpha)
+                pixels.append(RGB(
+                    r: min(1, Double(buf[i]) / 255 * k),
+                    g: min(1, Double(buf[i + 1]) / 255 * k),
+                    b: min(1, Double(buf[i + 2]) / 255 * k)
+                ))
             }
             i += 4
         }

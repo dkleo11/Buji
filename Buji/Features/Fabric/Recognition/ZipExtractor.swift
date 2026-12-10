@@ -23,6 +23,8 @@ enum ZipExtractor {
         guard entries.count <= maxEntryCount else { throw ZipError.tooManyEntries }
         var totalUncompressed = 0
         for entry in entries {
+            // 210 MB 解压要逐条写盘：条目之间响应取消（取消后已解出的暂存目录由调用方清理）
+            try Task.checkCancellation()
             try validate(entry)
             totalUncompressed += entry.uncompressedSize
             guard totalUncompressed <= maxUncompressedBytes else {
@@ -46,12 +48,23 @@ enum ZipExtractor {
     /// 单文件 / 总量上限：模型包约 210 MB，1.5 GB 足够宽松，又能挡住炸弹包
     private static let maxEntryCount = 20_000
     private static let maxUncompressedBytes = 1_500_000_000
+    /// 单个条目上限（400 MB）：模型包里最大的 MobileClip 权重也远小于它。
+    /// 只卡总量不够——一条 deflate 条目声明「解压后 1.4 GB」时总量校验恰好放行，
+    /// 而 inflate 会在真正解压前按声明一次性分配 1.4 GB，单条就能当解压炸弹。
+    private static let maxEntryBytes = 400 * 1024 * 1024
 
     private static func validate(_ entry: Entry) throws {
         guard entry.uncompressedSize >= 0,
               entry.compressedSize >= 0,
               entry.uncompressedSize <= maxUncompressedBytes else {
             throw ZipError.badEntry(entry.name)
+        }
+        // 单条目超限单独报错，不混进「zip 已损坏」：
+        // 同时卡未压缩与压缩字节——store 条目按 compressedSize 直接拷贝，
+        // 只卡未压缩大小的话，声明「未压缩 10 字节、压缩 1.4 GB」的条目仍会一次性分配 1.4 GB。
+        guard entry.uncompressedSize <= maxEntryBytes,
+              entry.compressedSize <= maxEntryBytes else {
+            throw ZipError.entryTooLarge(entry.name)
         }
         guard !entry.name.hasPrefix("/"), !entry.name.contains("\\") else {
             throw ZipError.unsafeEntry(entry.name)
@@ -66,6 +79,8 @@ enum ZipExtractor {
         case notZip
         case badEntry(String)
         case unsafeEntry(String)
+        /// 单个条目超过 maxEntryBytes（解压前按声明大小分配内存前就拦下）
+        case entryTooLarge(String)
         case tooManyEntries
         case tooLarge
     }

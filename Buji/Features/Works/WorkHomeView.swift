@@ -144,38 +144,93 @@ private struct WorkRowView: View {
 
     @ViewBuilder
     private var thumbnail: some View {
-        if let data = work.photoData, let image = WorkThumbnail.image(for: data, key: work.id) {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 48, height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-        } else {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Theme.accent.opacity(0.15))
-                Image(systemName: "paintbrush")
-                    .foregroundStyle(Theme.accent)
-            }
-            .frame(width: 48, height: 48)
-        }
+        WorkThumbnailView(data: work.photoData)
     }
 }
 
-/// 列表缩略图缓存：同一张照片不重复解码；照片换了（hash 变了）自动失效
-@MainActor
-private enum WorkThumbnail {
-    private static var cache: [UUID: (hash: Int, image: UIImage)] = [:]
+/// 作品行左侧 48pt 缩略图：解码走 ThumbnailLoader（后台解码 + 照片内容哈希缓存），
+/// 无照片时用主题色画笔占位；有照片但还没解出来时灰底画笔，解完淡入
+private struct WorkThumbnailView: View {
+    let data: Data?
 
-    static func image(for data: Data, key: UUID) -> UIImage? {
-        let hash = data.hashValue
-        if let cached = cache[key], cached.hash == hash {
-            return cached.image
+    /// 行内缩略图 48pt（@3x → 144px），沿用原实现 120 的解码粒度
+    private static let maxSide: CGFloat = 120
+
+    /// 已解好的图和它的 key：换照片 / 行复用导致 key 变时，旧图立刻作废
+    @State private var image: UIImage?
+    @State private var imageKey: String?
+
+    var body: some View {
+        Color.clear
+            .frame(width: 48, height: 48)
+            .overlay { photo }
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            // key 绑照片内容哈希：换照片、行复用都会换 key 重跑；行消失时 SwiftUI 取消任务，不再回填
+            .task(id: loadKey) { await load() }
+    }
+
+    /// 当前照片 + 目标尺寸对应的缓存 key（没有照片时 nil）
+    private var loadKey: String? {
+        guard let data else { return nil }
+        return ThumbnailKey.make(data, maxSide: Self.maxSide)
+    }
+
+    /// 当前该显示的图：优先本行解好的，其次是缓存里已整备好的（滚动回来首帧直接出图，不闪占位）
+    private var displayImage: UIImage? {
+        guard let key = loadKey else { return nil }
+        if imageKey == key, let image { return image }
+        return ThumbnailLoader.shared.cachedImage(forKey: key)
+    }
+
+    /// 解码在后台跑，主线程只负责回填：命中缓存直接显示，未命中先占位、解完淡入
+    private func load() async {
+        guard let data, let key = loadKey else {
+            image = nil
+            imageKey = nil
+            return
         }
-        guard let image = ImageStore.thumbnail(from: data, maxSide: 120) else { return nil }
-        // 简单上限：作品很多（且都带照片）时不让缩略图无限积累，清空后可见行会重新解码，代价很小
-        if cache.count >= 300 { cache.removeAll(keepingCapacity: true) }
-        cache[key] = (hash, image)
-        return image
+        if let hit = ThumbnailLoader.shared.cachedImage(forKey: key) {
+            image = hit
+            imageKey = key
+            return
+        }
+        // 换照片 / 换行：旧图立即作废，解码期间显示占位
+        image = nil
+        imageKey = key
+        let decoded = await ThumbnailLoader.shared.image(
+            forKey: key, data: data, maxSide: Self.maxSide
+        )
+        // 行消失或被复用：任务已取消，结果不能回填（否则会显示到别的行上）
+        guard !Task.isCancelled else { return }
+        image = decoded
+    }
+
+    @ViewBuilder
+    private var photo: some View {
+        let shown = displayImage    // 只算一次 key，避免 if 分支和 animation 各算一遍
+        if data == nil {
+            // 没有照片：主题色底 + 画笔，和原来一致
+            ZStack {
+                Theme.accent.opacity(0.15)
+                Image(systemName: "paintbrush")
+                    .foregroundStyle(Theme.accent)
+            }
+        } else {
+            ZStack {
+                // 占位底一直在：淡入过程中不会透出行的背景
+                Color(uiColor: .secondarySystemFill)
+                Image(systemName: "paintbrush")
+                    .foregroundStyle(.secondary)
+                    .opacity(shown == nil ? 1 : 0)
+                if let image = shown {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .transition(.opacity)
+                }
+            }
+            // 有照片、还没解出来（或在解 / 解失败）：灰底 + 图标；解完淡入
+            .animation(.easeOut(duration: 0.22), value: shown != nil)
+        }
     }
 }

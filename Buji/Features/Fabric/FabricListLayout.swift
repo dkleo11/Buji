@@ -71,20 +71,19 @@ struct FabricListRow: View {
 
 // MARK: - 缩略图
 
-/// 列表行 / 编辑排序行共用的小缩略图。解码方式和 FabricCardView 一致
-/// （ImageStore.thumbnail + 以照片 Data 为键的 NSCache），没有照片时用主色色块 + 色名占位，
-/// 已废弃的在左上角标出来，和网格卡片一样
+/// 列表行 / 编辑排序行共用的小缩略图。解码走 ThumbnailLoader（后台解码 + 内容哈希缓存），
+/// 没有照片时用主色色块 + 色名占位，已废弃的在左上角标出来，和网格卡片一样
 struct FabricThumbnailView: View {
     let fabric: Fabric
     var side: CGFloat = 56
     var cornerRadius: CGFloat = 8
 
-    /// 缩略图内存缓存（key 是照片 Data，按内容比较）；小图占内存少，32MB 足够
-    private static let cache: NSCache<NSData, UIImage> = {
-        let c = NSCache<NSData, UIImage>()
-        c.totalCostLimit = 32 * 1024 * 1024
-        return c
-    }()
+    /// 行内缩略图最大 56pt，解码到 60pt（@3x → 180px）即可，不像卡片那样解到 540px
+    private static let maxSide: CGFloat = 60
+
+    /// 已解好的图和它的 key：行复用 / 换照片时 key 变，旧图立刻作废
+    @State private var image: UIImage?
+    @State private var imageKey: String?
 
     var body: some View {
         Color.clear
@@ -102,15 +101,51 @@ struct FabricThumbnailView: View {
                         .padding(3)
                 }
             }
+            // key 绑照片内容哈希：换照片、行复用都会换 key 重跑；行消失时 SwiftUI 取消任务，不再回填
+            .task(id: loadKey) { await load() }
+    }
+
+    /// 当前照片 + 目标尺寸对应的缓存 key（没有照片时 nil）
+    private var loadKey: String? {
+        guard let data = fabric.photoData else { return nil }
+        return ThumbnailKey.make(data, maxSide: Self.maxSide)
+    }
+
+    /// 当前该显示的图：优先本行解好的，其次是缓存里已经整备好的（滚动回来首帧直接出图，不闪占位）
+    private var displayImage: UIImage? {
+        guard let key = loadKey else { return nil }
+        if imageKey == key, let image { return image }
+        return ThumbnailLoader.shared.cachedImage(forKey: key)
+    }
+
+    /// 解码在后台跑，主线程只负责回填：命中缓存直接显示，未命中先占位、解完淡入
+    private func load() async {
+        guard let data = fabric.photoData, let key = loadKey else {
+            image = nil
+            imageKey = nil
+            return
+        }
+        if let hit = ThumbnailLoader.shared.cachedImage(forKey: key) {
+            image = hit
+            imageKey = key
+            return
+        }
+        // 换照片 / 行复用：旧图立即作废，解码期间显示占位
+        image = nil
+        imageKey = key
+        let decoded = await ThumbnailLoader.shared.image(
+            forKey: key, data: data, maxSide: Self.maxSide
+        )
+        // 行消失或被复用：任务已取消，结果不能回填（否则会显示到别的行上）
+        guard !Task.isCancelled else { return }
+        image = decoded
     }
 
     @ViewBuilder
     private var photo: some View {
-        if let data = fabric.photoData, let image = Self.thumbnail(for: data) {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-        } else {
+        let shown = displayImage    // 只算一次 key，避免 if 分支和 animation 各算一遍
+        if fabric.photoData == nil {
+            // 没有照片：主色色块 + 色名（和原来一致）
             ZStack {
                 fabric.swatchColor
                 Text(fabric.colorName)
@@ -119,15 +154,23 @@ struct FabricThumbnailView: View {
                     .lineLimit(1)
                     .padding(.horizontal, 2)
             }
+        } else {
+            ZStack {
+                // 占位底一直在：淡入过程中不会透出行的背景
+                Color(uiColor: .secondarySystemFill)
+                Image(systemName: "photo")
+                    .font(.system(size: max(12, side * 0.32)))
+                    .foregroundStyle(.secondary)
+                    .opacity(shown == nil ? 1 : 0)
+                if let image = shown {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .transition(.opacity)
+                }
+            }
+            // 有照片、还没解出来（或在解 / 解失败）：灰底 + 图标；解完淡入
+            .animation(.easeOut(duration: 0.22), value: shown != nil)
         }
-    }
-
-    /// 行内缩略图最大 56pt，解码到 180px（@3x 够用）即可，不像卡片那样解到 540px
-    private static func thumbnail(for data: Data) -> UIImage? {
-        let key = data as NSData
-        if let hit = cache.object(forKey: key) { return hit }
-        guard let image = ImageStore.thumbnail(from: data, maxSide: 60) else { return nil }
-        cache.setObject(image, forKey: key, cost: Int(image.size.width * image.size.height * 4))
-        return image
     }
 }

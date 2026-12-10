@@ -1,18 +1,31 @@
 import SwiftUI
 
-/// 「全部布料」页的筛选条件：颜色组内「或」、花纹组内「或」、两组之间「且」；某组为空 = 该组不限制
+/// 「全部布料」页的筛选条件：颜色组内「或」、花纹组内「或」、两组之间「且」；某组为空 = 该组不限制。
+/// 某一组「全选」也等于该组不限制（语义上和空集完全一样），否则无筛选的库会显示成「11 个生效条件」
 struct FabricFilter: Equatable {
     var colors: Set<FabricColorCategory> = []
     var patterns: Set<FabricPattern> = []
 
-    var isEmpty: Bool { colors.isEmpty && patterns.isEmpty }
+    /// 真正参与筛选的颜色：全选 11 个 = 不限制，与空集等价
+    var effectiveColors: Set<FabricColorCategory> {
+        colors.count >= FabricColorCategory.allCases.count ? [] : colors
+    }
+
+    /// 真正参与筛选的花纹：全选 8 个 = 不限制，与空集等价
+    var effectivePatterns: Set<FabricPattern> {
+        patterns.count >= FabricPattern.allCases.count ? [] : patterns
+    }
+
+    var isEmpty: Bool { effectiveColors.isEmpty && effectivePatterns.isEmpty }
 
     /// 生效条件个数（筛选按钮角标用）
-    var count: Int { colors.count + patterns.count }
+    var count: Int { effectiveColors.count + effectivePatterns.count }
 
     func matches(_ f: Fabric) -> Bool {
-        (colors.isEmpty || colors.contains(f.colorCategoryValue))
-            && (patterns.isEmpty || patterns.contains(f.patternValue))
+        let colorSet = effectiveColors
+        let patternSet = effectivePatterns
+        return (colorSet.isEmpty || colorSet.contains(f.colorCategoryValue))
+            && (patternSet.isEmpty || patternSet.contains(f.patternValue))
     }
 
     // 点选 / 移除都收进来，调用处的闭包才是 Void（Set.remove 会返回被删元素，直接写在 withAnimation 里会歧义）
@@ -74,12 +87,12 @@ struct FabricChipLabel: View {
 struct FabricFilterBar: View {
     @Binding var filter: FabricFilter
 
-    /// 按枚举声明顺序展示
+    /// 按枚举声明顺序展示（只显示真正生效的条件：整组全选 = 不限制，不出胶囊）
     private var activeColors: [FabricColorCategory] {
-        FabricColorCategory.allCases.filter { filter.colors.contains($0) }
+        FabricColorCategory.allCases.filter { filter.effectiveColors.contains($0) }
     }
     private var activePatterns: [FabricPattern] {
-        FabricPattern.allCases.filter { filter.patterns.contains($0) }
+        FabricPattern.allCases.filter { filter.effectivePatterns.contains($0) }
     }
 
     var body: some View {
@@ -179,10 +192,12 @@ struct FabricFilterSheet: View {
                     } label: {
                         Text("重置")
                             .font(.body.weight(.medium))
-                            .foregroundStyle(filter.isEmpty ? Color.secondary : Theme.accent)
+                            // 「整组全选」也是不筛选（filter.isEmpty 为真），但界面上 chip 全亮着，
+                            // 按钮跟着变灰会让人以为没法清掉，所以按原始选择判断
+                            .foregroundStyle(filter.colors.isEmpty && filter.patterns.isEmpty ? Color.secondary : Theme.accent)
                             .frame(maxWidth: .infinity)
                     }
-                    .disabled(filter.isEmpty)
+                    .disabled(filter.colors.isEmpty && filter.patterns.isEmpty)
                 }
             }
             .navigationTitle("筛选布料")

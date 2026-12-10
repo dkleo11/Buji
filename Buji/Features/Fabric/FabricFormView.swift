@@ -14,6 +14,9 @@ struct FabricFormView: View {
 
     private enum Field { case name, colorName, notes }
 
+    /// 尺寸行的滚动定位锚点（长 / 宽校验失败、提示关闭后滚回这一行）
+    private static let sizeAnchor = "fabric-size-row"
+
     @State private var name: String
     @State private var notes: String
     @State private var lengthCm: Double
@@ -52,6 +55,11 @@ struct FabricFormView: View {
     @State private var patternChips: [PatternCandidate] = []
     /// 换图后让旧的分析结果作废
     @State private var analysisToken = 0
+    /// 这一轮识别开始时表单里的颜色 / 花纹值。识别在后台跑（首次加载模型可能几秒），
+    /// 这期间用户手改了字段的话，结果回来时不能把用户输入覆盖掉
+    @State private var colorNameAtAnalysisStart = ""
+    @State private var colorCategoryAtAnalysisStart: FabricColorCategory = .gray
+    @State private var patternAtAnalysisStart: FabricPattern = .solid
 
     @State private var showSizeAlert = false
     /// 识别模型下载状态（未下载时在「颜色与花纹」区显示下载提示）
@@ -62,6 +70,8 @@ struct FabricFormView: View {
     @State private var isSaving = false
     /// 保存失败时告诉用户，而不是静默收起表单丢内容
     @State private var saveError: String?
+    /// 点了「取消」后 0.05s 的延时会照常触发 performSave —— 用它挡住「取消却保存了」
+    @State private var cancelled = false
     @FocusState private var focusedField: Field?
 
     init(fabric: Fabric?) {
@@ -81,151 +91,168 @@ struct FabricFormView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    HStack {
-                        Text("名称")
-                        Spacer()
-                        TextField("留空则按颜色和花纹自动命名", text: $name)
-                            .multilineTextAlignment(.trailing)
-                            .focused($focusedField, equals: .name)
-                    }
-                }
-
-                Section {
-                    photoPreview
-                    photoButtons
-                } header: {
-                    Text("照片")
-                } footer: {
-                    if !CameraPicker.isCameraAvailable {
-                        Text("相机不可用，请从相册选择")
-                    }
-                }
-
-                Section("颜色与花纹") {
-                    modelDownloadBanner
-                    detectionRow
-                    if !patternChips.isEmpty {
-                        patternChipsRow
-                    }
-                    if patternUnavailable {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(ModelStore.allModelsInstalled
-                                 ? "识别模型无法正常使用，已用系统分类器粗略判断"
-                                 : "花纹模型未加载，已用系统分类器粗略判断")
-                            if ModelStore.allModelsInstalled {
-                                // 文件在但加载失败（损坏 / 被替换）：引导重新导入，而不是让用户以为模型没下载
-                                Button("重新导入模型包") { showImportSheet = true }
-                                    .font(.footnote)
-                            }
+            // ScrollViewReader 仅用于校验失败后的滚动定位；Form 的布局与键盘避让保持原样
+            ScrollViewReader { proxy in
+                Form {
+                    Section {
+                        HStack {
+                            Text("名称")
+                            Spacer()
+                            TextField("留空则按颜色和花纹自动命名", text: $name)
+                                .multilineTextAlignment(.trailing)
+                                .focused($focusedField, equals: .name)
                         }
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
                     }
-                    HStack {
-                        Text("颜色名")
-                        Spacer()
-                        Circle()
-                            .fill(Color(hex: colorHex))
-                            .frame(width: 16, height: 16)
-                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5))
-                        TextField("如：深蓝", text: $colorName)
-                            .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: 160)
-                            .focused($focusedField, equals: .colorName)
-                    }
-                    Picker("颜色分类", selection: $colorCategory) {
-                        ForEach(FabricColorCategory.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.menu)
-                    Picker("花纹", selection: $pattern) {
-                        ForEach(FabricPattern.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.menu)
-                }
 
-                Section("尺寸与价格") {
-                    LabeledContent("长度") { DecimalField(title: "", value: $lengthCm, unit: "cm") }
-                    LabeledContent("宽度") { DecimalField(title: "", value: $widthCm, unit: "cm") }
-                    LabeledContent("价格") { DecimalField(title: "", value: $price, unit: "¥") }
-                    if lengthCm > 0 && widthCm > 0 && (lengthCm * widthCm).isFinite {
-                        let area = lengthCm * widthCm
-                        Text("面积 \(Fmt.number(area, maxDigits: 0)) cm² ≈ \(Fmt.pricePerM2(price / area))")
+                    Section {
+                        photoPreview
+                        photoButtons
+                    } header: {
+                        Text("照片")
+                    } footer: {
+                        if !CameraPicker.isCameraAvailable {
+                            Text("相机不可用，请从相册选择")
+                        }
+                    }
+
+                    Section("颜色与花纹") {
+                        modelDownloadBanner
+                        detectionRow
+                        if !patternChips.isEmpty {
+                            patternChipsRow
+                        }
+                        if patternUnavailable {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(ModelStore.allModelsInstalled
+                                     ? "识别模型无法正常使用，已用系统分类器粗略判断"
+                                     : "花纹模型未加载，已用系统分类器粗略判断")
+                                if ModelStore.allModelsInstalled {
+                                    // 文件在但加载失败（损坏 / 被替换）：引导重新导入，而不是让用户以为模型没下载
+                                    Button("重新导入模型包") { showImportSheet = true }
+                                        .font(.footnote)
+                                }
+                            }
                             .font(.footnote)
                             .foregroundStyle(.secondary)
+                        }
+                        HStack {
+                            Text("颜色名")
+                            Spacer()
+                            Circle()
+                                .fill(Color(hex: colorHex))
+                                .frame(width: 16, height: 16)
+                                .overlay(Circle().strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5))
+                            TextField("如：深蓝", text: $colorName)
+                                .multilineTextAlignment(.trailing)
+                                .frame(maxWidth: 160)
+                                .focused($focusedField, equals: .colorName)
+                        }
+                        Picker("颜色分类", selection: $colorCategory) {
+                            ForEach(FabricColorCategory.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                        Picker("花纹", selection: $pattern) {
+                            ForEach(FabricPattern.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.menu)
                     }
-                }
 
-                Section("备注") {
-                    TextField("买来的店铺、打算做什么……", text: $notes, axis: .vertical)
-                        .lineLimit(3...5)
-                        .focused($focusedField, equals: .notes)
+                    Section("尺寸与价格") {
+                        LabeledContent("长度") { DecimalField(title: "", value: $lengthCm, unit: "cm") }
+                            .id(Self.sizeAnchor)
+                        LabeledContent("宽度") { DecimalField(title: "", value: $widthCm, unit: "cm") }
+                        LabeledContent("价格") { DecimalField(title: "", value: $price, unit: "¥") }
+                        if lengthCm > 0 && widthCm > 0 && (lengthCm * widthCm).isFinite {
+                            let area = lengthCm * widthCm
+                            Text("面积 \(Fmt.number(area, maxDigits: 0)) cm² ≈ \(Fmt.pricePerM2(price / area))")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Section("备注") {
+                        TextField("买来的店铺、打算做什么……", text: $notes, axis: .vertical)
+                            .lineLimit(3...5)
+                            .focused($focusedField, equals: .notes)
+                    }
                 }
-            }
-            .navigationTitle(fabric == nil ? "新增布料" : "编辑布料")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                .navigationTitle(fabric == nil ? "新增布料" : "编辑布料")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("取消") {
+                            cancelled = true
+                            dismiss()
+                        }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("保存") { save() }
+                    }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { save() }
+                .alert("请填写布料的长度和宽度", isPresented: $showSizeAlert) {
+                    Button("好", role: .cancel) {
+                        // 提示关掉后滚回尺寸行，用户不用自己翻回表单中段
+                        withAnimation { proxy.scrollTo(Self.sizeAnchor, anchor: .center) }
+                    }
                 }
-            }
-            .alert("请填写布料的长度和宽度", isPresented: $showSizeAlert) {
-                Button("好", role: .cancel) {}
-            }
-            .alert("保存失败", isPresented: Binding(
-                get: { saveError != nil },
-                set: { if !$0 { saveError = nil } }
-            )) {
-                Button("好", role: .cancel) {}
-            } message: {
-                Text(saveError ?? "数据没有写入，请重试。")
-            }
-            .sheet(isPresented: $showCamera) {
-                CameraPicker(
-                    onImage: { image in
-                        showCamera = false
-                        // 拍照算一次新选择：旧相册图还在加载时先把选择清掉。
-                        // 否则那个旧任务的 defer 看到轮次已过期就不会清，photoItem 会一直停在旧值，
-                        // 下次从相册再选同一张就不会触发 onChange
-                        photoItem = nil
-                        let token = beginSelection()
+                .alert("保存失败", isPresented: Binding(
+                    get: { saveError != nil },
+                    set: { if !$0 { saveError = nil } }
+                )) {
+                    Button("好", role: .cancel) {}
+                } message: {
+                    Text(saveError ?? "数据没有写入，请重试。")
+                }
+                .sheet(isPresented: $showCamera) {
+                    CameraPicker(
+                        onImage: { image in
+                            showCamera = false
+                            // 拍照算一次新选择：旧相册图还在加载时先把选择清掉。
+                            // 否则那个旧任务的 defer 看到轮次已过期就不会清，photoItem 会一直停在旧值，
+                            // 下次从相册再选同一张就不会触发 onChange
+                            photoItem = nil
+                            let token = beginSelection()
+                            handlePicked(image, token: token)
+                        },
+                        onCancel: { showCamera = false }
+                    )
+                }
+                .sheet(isPresented: $showImportSheet) {
+                    ModelImportSheet()
+                }
+                .onChange(of: photoItem) { _, item in
+                    guard let item else { return }
+                    // 轮次在这里就定下：iCloud 照片加载可能很慢，等加载完成再定轮次的话，
+                    // 先选的大图晚完成会把后选的小图顶掉
+                    let token = beginSelection()
+                    Task { @MainActor in
+                        defer {
+                            // 只有最新一轮才清掉选择；旧任务的 defer 不能把用户刚选的新 item 清掉
+                            if token == analysisToken { photoItem = nil }
+                        }
+                        guard let data = try? await item.loadTransferable(type: Data.self),
+                              let image = UIImage(data: data) else {
+                            // 这一轮没拿到图：别让上一轮的「正在识别…」一直转
+                            if token == analysisToken { isAnalyzing = false }
+                            return
+                        }
                         handlePicked(image, token: token)
-                    },
-                    onCancel: { showCamera = false }
-                )
-            }
-            .sheet(isPresented: $showImportSheet) {
-                ModelImportSheet()
-            }
-            .onChange(of: photoItem) { _, item in
-                guard let item else { return }
-                // 轮次在这里就定下：iCloud 照片加载可能很慢，等加载完成再定轮次的话，
-                // 先选的大图晚完成会把后选的小图顶掉
-                let token = beginSelection()
-                Task { @MainActor in
-                    defer {
-                        // 只有最新一轮才清掉选择；旧任务的 defer 不能把用户刚选的新 item 清掉
-                        if token == analysisToken { photoItem = nil }
                     }
-                    guard let data = try? await item.loadTransferable(type: Data.self),
-                          let image = UIImage(data: data) else {
-                        // 这一轮没拿到图：别让上一轮的「正在识别…」一直转
-                        if token == analysisToken { isAnalyzing = false }
-                        return
-                    }
-                    handlePicked(image, token: token)
                 }
-            }
-            .task(id: existingPhoto) {
-                // 编辑时已有的照片只在首次进入解码一次；放后台，别在主线程解大图
-                guard existingThumb == nil, let data = existingPhoto else { return }
-                existingThumb = await Task.detached(priority: .userInitiated) {
-                    ImageStore.thumbnail(from: data, maxSide: 240)
-                }.value
+                .onChange(of: modelStore.phase) { old, new in
+                    // 模型刚装好（下载完成 / 手动导入成功）：表单里可能还停在「模型无法使用」的兜底结果上，
+                    // 用当前照片重跑一次，别让用户以为刚装的模型没生效
+                    guard case .installing = old, case .installed = new,
+                          modelStore.lastImportFailure == nil else { return }
+                    retryPatternAfterModelInstall()
+                }
+                .task(id: existingPhoto) {
+                    // 编辑时已有的照片只在首次进入解码一次；放后台，别在主线程解大图
+                    guard existingThumb == nil, let data = existingPhoto else { return }
+                    existingThumb = await Task.detached(priority: .userInitiated) {
+                        ImageStore.thumbnail(from: data, maxSide: 240)
+                    }.value
+                }
             }
         }
     }
@@ -276,7 +303,7 @@ struct FabricFormView: View {
             .padding(.vertical, 4)
         case .failed(let message):
             VStack(alignment: .leading, spacing: 8) {
-                Text("识别模型下载失败")
+                Text("识别模型安装失败")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.red)
                 Text(message)
@@ -382,6 +409,10 @@ struct FabricFormView: View {
     /// token 必须由 `beginSelection()` 在选择的瞬间取得，不能在这里自增
     private func handlePicked(_ raw: UIImage, token: Int) {
         guard token == analysisToken else { return }
+        // 记下这一轮开始时的表单值：识别跑完只回填用户没动过的字段
+        colorNameAtAnalysisStart = colorName
+        colorCategoryAtAnalysisStart = colorCategory
+        patternAtAnalysisStart = pattern
         // 先记下原图：后台摆正 / 识别要跑几百毫秒，这期间用户可能已经点了保存
         pendingPhoto = raw
         detectedColor = nil
@@ -404,6 +435,9 @@ struct FabricFormView: View {
             }
             pickedImage = image
             pickedImageToken = token
+            // 成品就位后不再需要保留原图：全分辨率 UIImage 可能有几十 MB，
+            // 表单还会停留很久（填尺寸、备注），没必要一直攥着；本轮任务返回即释放
+            pendingPhoto = nil
 
             let result = await Task.detached(priority: .userInitiated) {
                 FabricAutoRecognizer.analyze(cg)
@@ -417,11 +451,55 @@ struct FabricFormView: View {
             patternChips = result.pattern?.top3 ?? []
             patternUnavailable = result.patternUnavailable
             if let color = result.color {
-                colorCategory = color.category
-                colorName = color.colorName
-                colorHex = color.hex
+                // 识别期间用户手动改过颜色（输入框 / 分类 Picker）就尊重用户输入：
+                // 否则用户边识别边改，结果回来会把刚打的字改回识别值
+                let colorEdited = colorName != colorNameAtAnalysisStart
+                    || colorCategory != colorCategoryAtAnalysisStart
+                if !colorEdited {
+                    colorCategory = color.category
+                    colorName = color.colorName
+                    colorHex = color.hex
+                }
             }
-            if let suggested = result.suggestedPattern {
+            if let suggested = result.suggestedPattern, pattern == patternAtAnalysisStart {
+                pattern = suggested
+            }
+        }
+    }
+
+    /// 识别模型刚装好时重跑一次花纹识别：之前的结果是「模型不可用」的兜底值，
+    /// 不刷新的话表单会一直挂着「识别模型无法正常使用 + 重新导入」的提示，看起来像刚导入的包没生效。
+    /// 新图用已经摆正好的 `pickedImage`；编辑老布料时用库存照片解码出的 1200px 图。
+    private func retryPatternAfterModelInstall() {
+        guard patternUnavailable else { return }
+        let token = analysisToken
+        // 当前花纹仍是上一次自动填的兜底值，才允许用新模型的结果覆盖；用户手改过就不动
+        let fallbackBefore = detectedFallback
+        let picked = pickedImage
+        let stored = picked == nil ? existingPhoto : nil
+        isAnalyzing = true
+        Task { @MainActor in
+            let prepared: CGImage? = await Task.detached(priority: .userInitiated) { () -> CGImage? in
+                if let cg = picked?.cgImage { return cg }
+                // ImageStore.thumbnail 内部按 maxSide * 3 解码：400 → 1200px，和选图后缩到的尺寸一致
+                guard let stored, let image = ImageStore.thumbnail(from: stored, maxSide: 400) else { return nil }
+                return image.cgImage
+            }.value
+            guard token == analysisToken else { return }
+            guard let cg = prepared else {
+                isAnalyzing = false
+                return
+            }
+            let result = await Task.detached(priority: .userInitiated) {
+                FabricAutoRecognizer.analyze(cg)
+            }.value
+            guard token == analysisToken else { return }
+            isAnalyzing = false
+            detectedPattern = result.pattern
+            patternChips = result.pattern?.top3 ?? []
+            patternUnavailable = result.patternUnavailable
+            if let fallback = result.fallbackPattern { detectedFallback = fallback }
+            if let fallbackBefore, pattern == fallbackBefore, let suggested = result.suggestedPattern {
                 pattern = suggested
             }
         }
@@ -514,6 +592,8 @@ struct FabricFormView: View {
         // 先收起键盘让输入法提交未确认的字，再在下一拍读 @State
         focusedField = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            // 这 0.05s 内点了「取消」：别再执行保存（否则取消却多出一条布料）
+            guard !cancelled else { return }
             performSave()
         }
     }

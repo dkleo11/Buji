@@ -43,7 +43,7 @@ enum FabricSortOrder: String, CaseIterable, Identifiable {
     var arrow: String { self == .ascending ? "↑" : "↓" }
 }
 
-/// 排序规则的实现：已废弃无论怎么排都在最后；其余按字段比较，同值时录入时间新的在前。
+/// 排序规则的实现：除「自定义」外，已废弃都在最后；其余按字段比较，同值时录入时间新的在前。
 /// 「自定义」按 sortOrder 名次固定升序（升降序开关不参与），同值按录入时间倒序——
 /// 新增布料默认 0，没排过时会和第一名并列并靠录入时间排到最前
 enum FabricSorting {
@@ -62,9 +62,14 @@ enum FabricSorting {
 
     static func sorted(_ list: [Fabric], by key: FabricSortKey, order: FabricSortOrder) -> [Fabric] {
         list.sorted { a, b in
-            if a.isDiscarded != b.isDiscarded { return !a.isDiscarded }
+            // 「自定义」的名次是用户亲手拖出来的：废弃状态不能参与重排，否则把废弃布拖到中间，
+            // 松手后下一次渲染又被弹回末尾（sortOrder 其实已经写库，看着却像没保存）
+            if key != .custom, a.isDiscarded != b.isDiscarded { return !a.isDiscarded }
             let r = compare(a, b, key: key)
             if r == .orderedSame {
+                // 名次相同（新增布都还是 0）时废弃布仍靠后，保持「废布沉底」的旧观感；
+                // 这里只是同值兜底，不影响用户拖出来的名次
+                if a.isDiscarded != b.isDiscarded { return !a.isDiscarded }
                 if a.createdAt != b.createdAt { return a.createdAt > b.createdAt }
                 return a.id.uuidString < b.id.uuidString
             }

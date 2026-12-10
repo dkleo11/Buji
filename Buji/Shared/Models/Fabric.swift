@@ -149,7 +149,10 @@ final class Fabric {
         self.price = price
         self.lengthCm = lengthCm
         self.widthCm = widthCm
-        self.remainingAreaCm2 = remainingAreaCm2 ?? lengthCm * widthCm
+        // 剩余面积也是派生入口：旧库 / 手改数据可能带 NaN、inf 或负数（或由 NaN 长宽算出来），
+        // 落库前先归一成有限非负数，避免列表、排序和「剩余价值」读到脏值
+        let rawRemaining = remainingAreaCm2 ?? lengthCm * widthCm
+        self.remainingAreaCm2 = rawRemaining.isFinite ? max(0, rawRemaining) : 0
         self.isDiscarded = isDiscarded
         self.discardedAt = nil
         self.notes = notes
@@ -163,14 +166,20 @@ final class Fabric {
     /// 否则 NaN 会顺着成本、剩余价值一路污染到列表合计（显示 0 或异常数值）
     var originalAreaCm2: Double {
         guard lengthCm.isFinite, widthCm.isFinite else { return 0 }
-        return max(0, lengthCm * widthCm)
+        // 两个有限数相乘仍可能溢出成 inf（如 1e200 × 1e200）。导入与表单对「面积溢出」
+        // 的口径都是 0；这里保持一致，别让 inf 顺着已用面积进入后续派生值
+        let area = lengthCm * widthCm
+        return area.isFinite ? max(0, area) : 0
     }
 
     /// 每 cm² 的成本
     var pricePerCm2: Double {
         let area = originalAreaCm2
         guard area > 0, price.isFinite else { return 0 }
-        return max(0, price) / area
+        // 面积可小到 1e-308、价格可大到 1e308，商会溢出成 inf；
+        // 非有限的单价不能流进剩余价值 / 详情页
+        let value = max(0, price) / area
+        return value.isFinite ? value : 0
     }
 
     var usedAreaCm2: Double {
@@ -181,7 +190,9 @@ final class Fabric {
     /// 剩余部分还值多少钱
     var remainingValue: Double {
         let remaining = remainingAreaCm2.isFinite ? max(0, remainingAreaCm2) : 0
-        return remaining * pricePerCm2
+        // 两个有限非负数相乘同样可能溢出（手改库的剩余面积可以任意大）
+        let value = remaining * pricePerCm2
+        return value.isFinite ? max(0, value) : 0
     }
 
     var colorCategoryValue: FabricColorCategory {

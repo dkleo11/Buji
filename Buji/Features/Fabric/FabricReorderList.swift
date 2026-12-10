@@ -6,6 +6,10 @@ import SwiftData
 struct FabricReorderList: View {
     /// 进入编辑态时 orderedFabrics 的快照，拖动时原位调整
     @Binding var items: [Fabric]
+    /// 快照没覆盖到的布：关闭「显示已废弃」时被隐藏的废弃布。
+    /// 不给它们顺延名次的话，它们的旧名次会和快照刚写的新名次撞车，
+    /// 打开「显示已废弃」时会插进中间（探针 r10_fabric/probe.swift 场景 3）
+    var others: [Fabric] = []
     @Environment(\.modelContext) private var context
 
     var body: some View {
@@ -34,8 +38,18 @@ struct FabricReorderList: View {
     private func move(from source: IndexSet, to destination: Int) {
         let before = items
         items.move(fromOffsets: source, toOffset: destination)
+        // 先按它们原来的名次定序，再接在快照后面：隐藏的废弃布永远在可见行之后，
+        // 名次不与快照的 0…n-1 重复，排序结果才是确定的
+        let rest = others.sorted { a, b in
+            if a.sortOrder != b.sortOrder { return a.sortOrder < b.sortOrder }
+            if a.createdAt != b.createdAt { return a.createdAt > b.createdAt }
+            return a.id.uuidString < b.id.uuidString
+        }
         for (index, fabric) in items.enumerated() {
             fabric.sortOrder = index
+        }
+        for (offset, fabric) in rest.enumerated() {
+            fabric.sortOrder = items.count + offset
         }
         do {
             try context.save()

@@ -230,12 +230,21 @@ enum PatternRecognizer {
         return e.map { $0 / s }
     }
 
-    /// 概率向量（7 维）→ 按概率降序的候选；概率相同时按下标，保证稳定
+    /// 概率向量（7 维）→ 按概率降序的候选；概率相同时按下标，保证稳定。
+    /// 非有限概率（NaN / ±Inf，例如降级模型吐出的坏分数）一律视为最低并排在有限概率之后：
+    /// 旧比较器遇到 NaN 时 `!=` 为真而 `>` 为假，是「既不在前也不在后」，破坏严格弱序，
+    /// Swift 排序会因此几乎不交换元素 —— top-1 可能停在某个 NaN 候选上，而不是真正的最高分。
     static func rank(_ probs: [Double]) -> [PatternCandidate] {
         probs.enumerated()
             .filter { $0.offset < PatternPrototypes.classes.count }
             .map { (i: $0.offset, c: PatternCandidate(pattern: PatternPrototypes.classes[$0.offset], probability: $0.element)) }
-            .sorted { $0.c.probability != $1.c.probability ? $0.c.probability > $1.c.probability : $0.i < $1.i }
+            .sorted {
+                let a = $0.c.probability, b = $1.c.probability
+                let aFinite = a.isFinite, bFinite = b.isFinite
+                if aFinite != bFinite { return aFinite }
+                if aFinite, a != b { return a > b }
+                return $0.i < $1.i
+            }
             .map(\.c)
     }
 

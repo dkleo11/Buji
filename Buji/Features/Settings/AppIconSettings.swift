@@ -40,11 +40,30 @@ enum AppIconManager {
     }
 }
 
+/// 当前图标的可观察缓存：设置根页的「应用图标」行与图标页共用。
+/// 系统真值只有 `UIApplication.alternateIconName`，而切换可能带 15s/40s 退避，
+/// 常常在用户已经离开图标页之后才落定；只有这里发布变化，设置根页那一行才会跟着刷新
+/// （否则系统桌面图标已经换了，设置里还写着旧名字，直到下次重进设置才更新）。
+@MainActor
+final class AppIconStore: ObservableObject {
+    static let shared = AppIconStore()
+
+    @Published private(set) var current: AppIconOption = AppIconManager.current
+
+    /// 以系统实际状态为准校准
+    func syncFromSystem() {
+        let latest = AppIconManager.current
+        if latest != current { current = latest }
+    }
+}
+
 /// 设置 → 外观 → 应用图标
 struct AppIconSettingsView: View {
     @Environment(\.scenePhase) private var scenePhase
-    /// 当前选中的图标（缓存给对勾用），进入页面 / 回到前台时按系统真值校准
-    @State private var current: AppIconOption = AppIconManager.current
+    /// 大字号下图标名允许更多行，避免「扣子在咖啡液中浸泡」被 lineLimit(2) 截断
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// 当前选中的图标（缓存给对勾用），进入页面 / 回到前台 / 切换成功时按系统真值校准
+    @ObservedObject private var store = AppIconStore.shared
     /// 正在更换到的目标（驱动转圈与 footer 文案；对勾只跟真值走）
     @State private var switchingTo: String?
     @State private var errorText: String?
@@ -69,9 +88,9 @@ struct AppIconSettingsView: View {
             }
         }
         .navigationTitle("应用图标")
-        .onAppear { syncFromSystem() }
+        .onAppear { store.syncFromSystem() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { syncFromSystem() }
+            if phase == .active { store.syncFromSystem() }
         }
         .alert("无法更换图标", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
             Button("好", role: .cancel) {}
@@ -80,13 +99,8 @@ struct AppIconSettingsView: View {
         }
     }
 
-    /// 以系统实际状态为准校准缓存
-    private func syncFromSystem() {
-        current = AppIconManager.current
-    }
-
     private func iconTile(_ option: AppIconOption) -> some View {
-        let selected = option == current
+        let selected = option == store.current
         return Button {
             guard AppIconManager.supportsChanging, !selected, switchingTo == nil else { return }
             apply(option)
@@ -97,14 +111,17 @@ struct AppIconSettingsView: View {
                     .scaledToFit()
                     .frame(width: 72, height: 72)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .padding(3)
+                    // 选中描边画在 padding 的 3pt 空隙里而不是压在图边上：
+                    // 主图标白底、摩卡图标深棕底，陶土红描边直接压图只有 1.6:1；
+                    // 落在列表行背景上后浅色 3.6:1 / 深色 4.8:1，图形对象达到 3:1
                     .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        RoundedRectangle(cornerRadius: 19, style: .continuous)
                             .strokeBorder(Color.accentColor, lineWidth: selected ? 3 : 0)
                     )
-                    .padding(3)
                 Text(option.title)
                     .font(.subheadline)
-                    .lineLimit(2)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 ZStack {
@@ -123,6 +140,11 @@ struct AppIconSettingsView: View {
         .disabled(!AppIconManager.supportsChanging || selected || switchingTo != nil)
         .accessibilityLabel("图标 \(option.title)")
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint(
+            switchingTo != nil
+                ? "正在更换应用图标"
+                : (selected ? "当前正在使用" : "双击切换到此应用图标")
+        )
     }
 
     private func apply(_ option: AppIconOption) {
@@ -143,21 +165,28 @@ struct AppIconSettingsView: View {
             if seconds > 0 {
                 try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
             }
-            if Task.isCancelled { return }
+            if Task.isCancelled {
+                // 取消也要把转圈状态收尾，否则所有图标格会永久 disabled
+                if switchingTo == option.id { switchingTo = nil }
+                return
+            }
             UIApplication.shared.setAlternateIconName(option.iconName) { _ in }
             // 请求往返极快，稍等片刻再查真值
             try? await Task.sleep(nanoseconds: 2_000_000_000)
-            if Task.isCancelled { return }
+            if Task.isCancelled {
+                if switchingTo == option.id { switchingTo = nil }
+                return
+            }
             if AppIconOption.normalize(UIApplication.shared.alternateIconName) == option.id {
                 switchingTo = nil
-                syncFromSystem()
+                store.syncFromSystem()
                 return
             }
             if index == waits.count - 1 {
                 // 全部退避点用尽仍未换上：恢复原选中态并提示
                 switchingTo = nil
-                syncFromSystem()
-                if current.id != option.id {
+                store.syncFromSystem()
+                if store.current.id != option.id {
                     errorText = "图标未能更换，请稍后重试。"
                 }
             }

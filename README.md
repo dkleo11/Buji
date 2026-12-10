@@ -16,7 +16,7 @@
 
 ## 版本
 
-当前版本 **1.2.0**（build 4）。更新内容见 [RELEASE_NOTES_1.2.0.md](RELEASE_NOTES_1.2.0.md)。
+当前版本 **1.3.1**（build 6）。更新内容见 [RELEASE_NOTES_1.3.1.md](RELEASE_NOTES_1.3.1.md)。
 
 ## 安装
 

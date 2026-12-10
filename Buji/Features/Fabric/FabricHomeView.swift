@@ -27,6 +27,20 @@ struct FabricHomeView: View {
         var id: String { title }
     }
 
+    /// 编辑排序快照的观察键：一次遍历同时收集「全部对象身份」与「废弃对象身份」。
+    /// 两者分开观察：对象增删直接退出编辑；废弃集合变化（含等量互换）重建快照。
+    private struct ReorderObservation {
+        var allIdentities = Set<ObjectIdentifier>()
+        var discardedIdentities = Set<ObjectIdentifier>()
+    }
+
+    /// 统计行的一次性结果：共 / 可用 / 剩余价值，避免每个 body 各扫一遍 list
+    private struct FabricListSummary {
+        let total: Int
+        let usable: Int
+        let remainingValue: Double
+    }
+
     @Environment(\.modelContext) private var context
     @Query(sort: \Fabric.createdAt, order: .reverse) private var fabrics: [Fabric]
 
@@ -54,6 +68,10 @@ struct FabricHomeView: View {
     var body: some View {
         NavigationStack {
             let list = orderedFabrics
+            // 统计行的「共 / 可用 / 剩余价值」一次遍历算完，正文各分支复用同一份结果
+            let listSummary = makeSummary(list)
+            // 编辑排序快照的观察键：一次遍历同时得到全部对象身份与废弃对象身份
+            let reorderObservation = makeReorderObservation()
             VStack(spacing: 0) {
                 Picker("浏览方式", selection: $mode) {
                     ForEach(BrowseMode.allCases) { Text($0.rawValue).tag($0) }
@@ -77,7 +95,7 @@ struct FabricHomeView: View {
                         .padding(.bottom, 12)
                 }
 
-                summary(list)
+                summary(listSummary)
                     .padding(.horizontal)
                     .padding(.bottom, 8)
 
@@ -107,11 +125,13 @@ struct FabricHomeView: View {
             // 库里的布料对象换了（新增 / 删除 / 外部导入）：排序快照里可能持有已删除对象，
             // 直接退出编辑态最安全（拖动顺序已即时写库）。
             // 用对象身份而不是数量：同一批里增删相抵时 count 不变，会漏报
-            .onChange(of: Set(fabrics.map { ObjectIdentifier($0) })) { _, _ in
+            .onChange(of: reorderObservation.allIdentities) { _, _ in
                 exitReorderMode()
             }
-            // 某块布的废弃状态变了（别的 tab 里做作品时「用后废弃」）：编辑列表的组成跟着变
-            .onChange(of: fabrics.filter { $0.isDiscarded }.count) { _, _ in
+            // 某块布的废弃状态变了（别的 tab 里做作品时「用后废弃」）：编辑列表的组成跟着变。
+            // 观察废弃对象的身份集合而不是数量：跨 tab 保存作品可能把 A 恢复、把 B 废弃，
+            // 废弃数量不变但组成互换，只盯数量会漏掉，快照就会拿着过期组成继续拖动写库（R11 审计 M5）
+            .onChange(of: reorderObservation.discardedIdentities) { _, _ in
                 if isReordering { reorderItems = orderedFabrics }
             }
             .navigationTitle("布料")
@@ -179,6 +199,13 @@ struct FabricHomeView: View {
     /// 搜索框里有非空白内容。判断和 orderedFabrics 一致：只输空格不算在搜索
     private var hasSearchText: Bool {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// 编辑列表快照之外的布：关闭「显示已废弃」时被隐藏的废弃布、筛选/搜索不会走到这里。
+    /// 拖动时它们按原名次接在被拖行之后（见 FabricReorderList.move）
+    private var reorderOthers: [Fabric] {
+        let shown = Set(reorderItems.map { ObjectIdentifier($0) })
+        return fabrics.filter { !shown.contains(ObjectIdentifier($0)) }
     }
 
     /// 退出自定义排序编辑态：拖动已即时写库，退出不会丢顺序；
@@ -311,7 +338,7 @@ struct FabricHomeView: View {
     // MARK: - 数据
 
     /// 三页共用：搜索词、废弃开关；「全部布料」页再按筛选条件过滤并按排序方式排序
-    /// （自定义 = Fabric.sortOrder 名次），「按颜色 / 按花纹」按 chip 过滤且固定录入时间倒序；已废弃永远排在最后
+    /// （自定义 = Fabric.sortOrder 名次，废弃布也按用户拖的名次排），「按颜色 / 按花纹」按 chip 过滤且固定录入时间倒序；已废弃排在最后
     private var orderedFabrics: [Fabric] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let chip: Chip? = mode == .all ? nil : activeChip
@@ -340,6 +367,35 @@ struct FabricHomeView: View {
         }
     }
 
+    /// 一次遍历收集编辑排序的两个观察键。全部对象身份变化（新增 / 删除 / 外部导入）
+    /// 直接退出编辑；废弃对象身份变化时重建快照——只要组成变了就触发，不看数量
+    private func makeReorderObservation() -> ReorderObservation {
+        var observation = ReorderObservation()
+        observation.allIdentities.reserveCapacity(fabrics.count)
+        for fabric in fabrics {
+            let identity = ObjectIdentifier(fabric)
+            observation.allIdentities.insert(identity)
+            if fabric.isDiscarded {
+                observation.discardedIdentities.insert(identity)
+            }
+        }
+        return observation
+    }
+
+    /// 统计行口径保持不变：共 N 块 = list.count；可用 = 未废弃且剩余面积有限为正；
+    /// 剩余价值只累加未废弃布的有限值。三者在同一次遍历里算完
+    private func makeSummary(_ list: [Fabric]) -> FabricListSummary {
+        var usable = 0
+        var value: Double = 0
+        for fabric in list where !fabric.isDiscarded {
+            let remaining = fabric.remainingAreaCm2
+            if remaining.isFinite && remaining > 0 { usable += 1 }
+            let remainingValue = fabric.remainingValue
+            value += remainingValue.isFinite ? remainingValue : 0
+        }
+        return FabricListSummary(total: list.count, usable: usable, remainingValue: value)
+    }
+
     /// 「按颜色 / 按花纹」时按分类分组；选了某分类只有一组。全部布料页不分组
     private func groups(from list: [Fabric]) -> [FabricGroup] {
         switch mode {
@@ -362,17 +418,12 @@ struct FabricHomeView: View {
 
     // MARK: - 内容
 
-    private func summary(_ list: [Fabric]) -> some View {
+    private func summary(_ stats: FabricListSummary) -> some View {
         // 「可用」= 未废弃且还有剩余面积；剩余 0 的布仍计入「共 N 块」与价值（价值为 0），
-        // 但列入「可用」会让统计看起来和列表对不上
-        let notDiscarded = list.filter { !$0.isDiscarded }
-        let usableCount = notDiscarded.filter {
-            $0.remainingAreaCm2.isFinite && $0.remainingAreaCm2 > 0
-        }.count
+        // 但列入「可用」会让统计看起来和列表对不上。
         // 合计只累加有限值：单条非有限的剩余价值（历史脏数据 / 极端数值）会把整行合计
         // 变成非有限数，Fmt.money 兜底显示 ¥0，看起来像所有布的剩余价值都没了
-        let value = notDiscarded.reduce(0) { $0 + ($1.remainingValue.isFinite ? $1.remainingValue : 0) }
-        return Text("共 \(list.count) 块 · 可用 \(usableCount) 块 · 剩余价值 \(Fmt.money(value))")
+        Text("共 \(stats.total) 块 · 可用 \(stats.usable) 块 · 剩余价值 \(Fmt.money(stats.remainingValue))")
             .font(.caption)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -380,9 +431,14 @@ struct FabricHomeView: View {
 
     @ViewBuilder
     private func content(_ list: [Fabric]) -> some View {
-        if isReordering {
-            // 自定义排序编辑态：内容区换成可拖动的编辑列表，顺序以快照 reorderItems 为准
-            FabricReorderList(items: $reorderItems)
+        if isReordering && !reorderItems.isEmpty {
+            // 自定义排序编辑态：内容区换成可拖动的编辑列表，顺序以快照 reorderItems 为准。
+            // others = 快照外的布（关闭「显示已废弃」时被隐藏的废弃布），拖动时名次顺延到快照之后
+            FabricReorderList(items: $reorderItems, others: reorderOthers)
+        } else if isReordering {
+            // 快照为空（库空 / 全被「显示已废弃」隐藏 / 编辑中库被清空）：没有可拖的行，
+            // 显示空状态，别让用户对着一个只有「按住右侧 ≡ 拖动调整顺序」的空白列表发愣
+            emptyState
         } else if list.isEmpty {
             emptyState
         } else if mode == .all {

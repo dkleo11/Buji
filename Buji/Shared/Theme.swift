@@ -81,35 +81,67 @@ enum Fmt {
         return f
     }()
 
-    /// 输入框回显用：最多 6 位小数、不带千分位。
-    /// 只保留 2 位会让「打开表单没做任何修改」也把 54.123456 悄悄截成 54.12 写回库里。
+    /// 输入框回显用：不带千分位、最多 10 位小数。
+    /// 只保留 2 位会让「打开表单没做任何修改」也把 54.123456 悄悄截成 54.12 写回库里；
+    /// 6 位仍会把 0.12345678 截成 0.123457（下次回显再解析又写回，等于静默改数据）。
+    /// 10 位覆盖手输精度；仍不能精确还原的（0.30000000000000004、1e-12 等）由 precise() 兜底。
+    /// locale 必须与输入框的解析口径一致：固定 zh_CN 的 "." 在逗号小数点区域（如 de_DE）
+    /// 会被 DecimalField.parse 当成千分位，54.12 直接变成 5412（放大 100 倍）。
     private static let preciseFormatter: NumberFormatter = {
         let f = NumberFormatter()
         f.numberStyle = .decimal
-        f.locale = Locale(identifier: "zh_CN")
+        f.locale = Locale.current
         f.minimumFractionDigits = 0
-        f.maximumFractionDigits = 6
+        f.maximumFractionDigits = 10
         f.usesGroupingSeparator = false
         return f
     }()
 
+    /// 把 NumberFormatter 的输出读回 Double，只用于回显的往返校验（逗号小数点区域先换成 "."）
+    private static func decimalValue(of formatted: String) -> Double? {
+        let normalized = Locale.current.decimalSeparator == ","
+            ? formatted.replacingOccurrences(of: ",", with: ".")
+            : formatted
+        return Double(normalized)
+    }
+
+    /// Double 的最短往返表示（String(v) 总能 parse 回同一个值）；逗号小数点区域换成本地写法，
+    /// 否则 DecimalField.parse 会把 "." 当千分位
+    private static func shortestDescription(_ v: Double) -> String {
+        let text = String(v)
+        guard Locale.current.decimalSeparator == "," else { return text }
+        return text.replacingOccurrences(of: ".", with: ",")
+    }
+
     /// ¥12.5 —— 最多两位小数，去掉多余的 0
     static func money(_ v: Double) -> String { "¥" + number(v) }
 
-    /// 表单输入框回显：最多 6 位小数，避免把绑定值截断后回写
+    /// 表单输入框回显：最多 10 位小数；对任意有限值保证 parse(display(v)) == v
     static func precise(_ v: Double) -> String {
         if !v.isFinite { return "0" }
         formatterLock.lock()
-        defer { formatterLock.unlock() }
-        return preciseFormatter.string(from: NSNumber(value: v)) ?? "0"
+        let text = preciseFormatter.string(from: NSNumber(value: v)) ?? "0"
+        formatterLock.unlock()
+        // 10 位小数仍不能精确还原（有效位更多的计算值），或极端值被格式化成几十上百位数字：
+        // 退回 Double 的最短往返表示，输入框再解析时不会把值改掉，也不会撑破输入框。
+        if text.count <= 40, let parsed = decimalValue(of: text), parsed == v { return text }
+        return shortestDescription(v)
     }
 
     static func number(_ v: Double, maxDigits: Int = 2) -> String {
         if !v.isFinite { return "0" }
+        // 极大有限值（1e308 会被格式化成 309 位数字）会把列表 / 详情整行撑破；
+        // 1e12 起改用 3 位有效数字的科学记数。正常金额 / 面积远小于该阈值，格式不变。
+        if abs(v) >= 1e12 { return compact(v) }
         formatterLock.lock()
         defer { formatterLock.unlock() }
         let formatter = maxDigits == 2 ? numberFormatter : cachedFormatter(maxDigits: maxDigits)
         return formatter.string(from: NSNumber(value: v)) ?? "0"
+    }
+
+    /// 1e+12 / 1.23e+15：只用于 |v| ≥ 1e12 的极端值，避免整行被数字占满
+    private static func compact(_ v: Double) -> String {
+        String(format: "%.3g", v)
     }
 
     /// 面积：不足 1 m² 用 cm²，达到 1 m² 用 m²

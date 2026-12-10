@@ -47,11 +47,18 @@ extension Work {
         // 辅料：用量超过现有库存时只扣现有库存，并把「实际扣掉的量」写回快照。
         // 不这么做的话，删/改这件作品时回滚会按用户填的用量全额还回，
         // 库存会反过来凭空变多（库存 3、用量 5 → 扣到 0，再还 5 → 变 5）。
+        // 辅料已经被删（设置页「清空辅料」，或手改备份缺这条辅料）时，本次没有从任何库存里扣，
+        // 快照必须明确写 0：留 nil 在 revert 里的含义是「旧数据、按 quantity 全额还」，
+        // 之后同 id 的辅料重新导入（恢复备份）时，删作品就会把这份用量凭空加回去
+        // （清空辅料 → 编辑作品 → 导入旧备份 → 删作品：库存 10 → 14）。
         if !supplyUsages.isEmpty {
             var usages = supplyUsages
             for index in usages.indices {
                 let usage = usages[index]
-                guard let supply = context.supply(id: usage.supplyID) else { continue }
+                guard let supply = context.supply(id: usage.supplyID) else {
+                    usages[index].deductedQuantity = 0
+                    continue
+                }
                 let stock = supply.stockQuantity.isFinite ? max(0, supply.stockQuantity) : 0
                 let wanted = usage.quantity.isFinite ? max(0, usage.quantity) : 0
                 let actual = min(stock, wanted)

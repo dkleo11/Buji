@@ -9,6 +9,7 @@ struct SettingsAboutView: View {
                     .font(.system(size: 44))
                     .foregroundStyle(Theme.accent)
                     .frame(maxWidth: .infinity)
+                    .accessibilityHidden(true)
                 Text("布迹")
                     .font(.title2.weight(.semibold))
                     .frame(maxWidth: .infinity)
@@ -26,7 +27,8 @@ struct SettingsAboutView: View {
                 aboutRow(
                     icon: "scissors",
                     title: "辅料",
-                    text: "纽扣、拉链、花边、线……按米或按个记录单价和库存，随时算成本。"
+                    // 与 SupplyCategory 的实际分类一致（扣子/花边/拉链/松紧带/布衬/填充物/其他）
+                    text: "扣子、花边、拉链、松紧带、布衬、填充物……按米或按个记录单价和库存，随时算成本。"
                 )
                 aboutRow(
                     icon: "paintbrush",
@@ -45,7 +47,9 @@ struct SettingsAboutView: View {
             Image(systemName: icon)
                 .font(.title3)
                 .foregroundStyle(Theme.accent)
-                .frame(width: 28)
+                // 固定 28pt 宽在大字号下会被图标自身撑出并压到正文；minWidth 保留默认宽度，AX 字号时随图标变宽
+                .frame(minWidth: 28, alignment: .leading)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.headline)

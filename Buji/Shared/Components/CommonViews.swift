@@ -123,7 +123,20 @@ struct DecimalField: View {
             lastEmitted = value
         }
         .onChange(of: text) { _, new in
-            let parsed = Self.parse(new)
+            // 回显写进来的文本（onAppear 首次赋值、外部改值后回写）原样解析就是当前值：
+            // 直接跳过，既不触发一次无意义的写回，也挡住「格式化精度不足 → 打开表单没动过却把值改小」
+            guard new != Self.display(value) else { return }
+            // 清空输入框 = 0：表单里「没填」按 0 记，保持原有语义
+            if new.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                lastEmitted = 0
+                if value != 0 { value = 0 }
+                return
+            }
+            // 解析不了（正在输入的 "12.3."、误触第二个小数点的 "1.2.3"，或粘贴的 "abc" / "nan"）：
+            // 不写回 0，保留上次有效值。旧逻辑在这里把 value 一次清成 0——用户明明填了 12.3，
+            // 保存时却按 0 记（布料表单还会弹「请填写长宽」），属于静默丢输入；
+            // 继续键入到能解析时（"12.3." → "12.34"）会自然恢复
+            guard let parsed = Self.parse(new) else { return }
             lastEmitted = parsed
             // 回显时 text 的解析值可能只是舍入后的结果；相等就不写回，
             // 否则「打开表单没动过」也会把库里的值改掉
@@ -144,17 +157,19 @@ struct DecimalField: View {
     }
 
     /// 解析输入：小数点按当前区域（zh/en 是 "."，部分欧洲区域是 ","），千分位逗号一律忽略；
-    /// 解析不了按 0
-    private static func parse(_ raw: String) -> Double {
+    /// 空串按 0（清空即清零）；解析不了返回 nil —— 调用方据此保留上次有效值，不再写 0。
+    /// 返回 nil 的典型输入："." / "12.3." / "1.2.3" / 粘贴的 "abc"、"nan"、"1e309"
+    private static func parse(_ raw: String) -> Double? {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.isEmpty { return 0 }
         if Locale.current.decimalSeparator == "," {
             s = s.replacingOccurrences(of: ".", with: "")
             s = s.replacingOccurrences(of: ",", with: ".")
         } else {
             s = s.replacingOccurrences(of: ",", with: "")
         }
-        // 粘贴 / 外接键盘能输入 "inf"、"nan"，不是有限数的一律按 0
-        guard let v = Double(s), v.isFinite else { return 0 }
+        // 粘贴 / 外接键盘能输入 "inf"、"nan"，不是有限数的一律视为解析失败
+        guard let v = Double(s), v.isFinite else { return nil }
         return v
     }
 }

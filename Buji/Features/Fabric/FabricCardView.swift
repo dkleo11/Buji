@@ -4,12 +4,12 @@ import SwiftUI
 struct FabricCardView: View {
     let fabric: Fabric
 
-    /// 缩略图内存缓存（key 是照片 Data，按内容比较）
-    private static let cache: NSCache<NSData, UIImage> = {
-        let c = NSCache<NSData, UIImage>()
-        c.totalCostLimit = 64 * 1024 * 1024
-        return c
-    }()
+    /// 网格卡片缩略图按 180pt 解（@3x → 540px），和原来的缓存粒度一致
+    private static let maxSide: CGFloat = 180
+
+    /// 已解好的图和它的 key：换照片时 key 变，旧图立刻作废，不会留在卡片上
+    @State private var image: UIImage?
+    @State private var imageKey: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -51,29 +51,74 @@ struct FabricCardView: View {
             .font(.caption)
             .foregroundStyle(.secondary)
         }
+        // key 绑照片内容哈希：换照片、行复用都会换 key 重跑；卡片消失时 SwiftUI 取消任务，不再回填
+        .task(id: loadKey) { await load() }
+    }
+
+    /// 当前照片 + 目标尺寸对应的缓存 key（没有照片时 nil）
+    private var loadKey: String? {
+        guard let data = fabric.photoData else { return nil }
+        return ThumbnailKey.make(data, maxSide: Self.maxSide)
+    }
+
+    /// 当前该显示的图：优先用本卡片解好的，其次是缓存里已经有整备好的（滚动回来首帧直接出图，不闪占位）
+    private var displayImage: UIImage? {
+        guard let key = loadKey else { return nil }
+        if imageKey == key, let image { return image }
+        return ThumbnailLoader.shared.cachedImage(forKey: key)
+    }
+
+    /// 解码在后台跑，主线程只负责回填：命中缓存直接显示，未命中先占位、解完淡入
+    private func load() async {
+        guard let data = fabric.photoData, let key = loadKey else {
+            image = nil
+            imageKey = nil
+            return
+        }
+        if let hit = ThumbnailLoader.shared.cachedImage(forKey: key) {
+            image = hit
+            imageKey = key
+            return
+        }
+        // 换照片 / 换行：旧图立即作废，解码期间显示占位
+        image = nil
+        imageKey = key
+        let decoded = await ThumbnailLoader.shared.image(
+            forKey: key, data: data, maxSide: Self.maxSide
+        )
+        // 卡片消失或行被复用：任务已取消，结果不能回填（否则会显示到别人的卡片上）
+        guard !Task.isCancelled else { return }
+        image = decoded
     }
 
     @ViewBuilder
     private var photo: some View {
-        if let data = fabric.photoData, let image = Self.thumbnail(for: data) {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-        } else {
+        let shown = displayImage    // 只算一次 key，避免 if 分支和 animation 各算一遍
+        if fabric.photoData == nil {
+            // 没有照片：主色色块 + 色名（和原来一致）
             ZStack {
                 fabric.swatchColor
                 Text(fabric.colorName)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(fabric.swatchColor.relativeBrightness > 0.6 ? Color.black : Color.white)
             }
+        } else {
+            ZStack {
+                // 占位底一直在：淡入过程中不会透出卡片背景
+                Color(uiColor: .secondarySystemFill)
+                Image(systemName: "photo")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .opacity(shown == nil ? 1 : 0)
+                if let image = shown {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .transition(.opacity)
+                }
+            }
+            // 有照片、还没解出来（或在解 / 解失败）：灰底 + 图标；解完淡入
+            .animation(.easeOut(duration: 0.22), value: shown != nil)
         }
-    }
-
-    private static func thumbnail(for data: Data) -> UIImage? {
-        let key = data as NSData
-        if let hit = cache.object(forKey: key) { return hit }
-        guard let image = ImageStore.thumbnail(from: data, maxSide: 180) else { return nil }
-        cache.setObject(image, forKey: key, cost: Int(image.size.width * image.size.height * 4))
-        return image
     }
 }

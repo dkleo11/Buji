@@ -12,6 +12,17 @@ struct WorkDetailView: View {
     @State private var photo: UIImage?
     @State private var showEdit = false
     @State private var showDeleteConfirm = false
+    @State private var toast: String?
+    /// 删除失败必须用红色感叹号；绿色对勾会让用户以为已经删掉了
+    @State private var toastStyle: ToastStyle = .success
+
+    /// 作品是否已不在库里：`isDeleted` 覆盖「删除还没保存」的瞬间；
+    /// `modelContext == nil` 覆盖「已删除并已保存」（SwiftData 保存后会把上下文引用置空，
+    /// 此时 isDeleted 反而变回 false）。设置页「清空作品」后仍停留在本详情页、或删除后
+    /// 0.4 秒延迟窗口内再次点开，都会落到这个状态。
+    private var isDetached: Bool {
+        work.isDeleted || work.modelContext == nil
+    }
 
     var body: some View {
         List {
@@ -87,6 +98,10 @@ struct WorkDetailView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button {
+                        guard !isDetached else {
+                            dismiss()
+                            return
+                        }
                         showEdit = true
                     } label: {
                         Label("编辑", systemImage: "pencil")
@@ -112,6 +127,11 @@ struct WorkDetailView: View {
                 }
             }
         }
+        .onAppear {
+            // 切到设置页「清空作品」再回来（或 0.4 秒删除窗口内再次点开）时，这个作品可能已经不在库里；
+            // 已删对象只能读出陈旧快照，继续停在详情页会让人误以为它还活着，直接退回列表
+            if isDetached { dismiss() }
+        }
         .sheet(isPresented: $showEdit) {
             WorkFormView(work: work)
         }
@@ -121,10 +141,15 @@ struct WorkDetailView: View {
                 photo = nil
                 return
             }
-            photo = await Task.detached(priority: .userInitiated) {
+            let decoded = await Task.detached(priority: .userInitiated) {
                 ImageStore.thumbnail(from: data, maxSide: 400)
             }.value
+            // 照片被换掉 / 详情页已退出时 `.task(id:)` 会取消旧任务：旧解码结果直接丢弃，
+            // 否则旧图会在新任务之后回填，把刚换的照片盖回去
+            guard !Task.isCancelled else { return }
+            photo = decoded
         }
+        .toast($toast, style: toastStyle)
     }
 
     // MARK: - 行
@@ -167,17 +192,28 @@ struct WorkDetailView: View {
     // MARK: - 删除
 
     private func deleteWork() {
-        // 先把库存还回去，再退出页面，等页面消失后再删对象
+        // 已删作品不能再回滚库存：revertFromInventory 会凭这个「不存在的作品」把面积 / 数量
+        // 加回布料与辅料，delete 对已删对象是空操作，save 却会把加回去的库存写盘——库存凭空变多。
+        guard !isDetached else {
+            dismiss()
+            return
+        }
+        // 回滚库存和删除对象放进同一次 save：要么一起写进库再退出页面，
+        // 要么 save 失败时 rollback 一起撤回、留在页面并提示，不能像旧实现那样先 dismiss
+        // 再延迟保存——失败时页面已经消失，用户看不到任何提示，会以为作品已经删掉。
         work.revertFromInventory(context: context)
-        dismiss()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            context.delete(work)
-            do {
-                try context.save()
-            } catch {
-                // 删除没写进库就把上面还回去的库存也撤回，否则作品还在、库存却被还了一次，再删一次会还两次
-                context.rollback()
-            }
+        context.delete(work)
+        do {
+            try context.save()
+            dismiss()
+        } catch {
+            // 删除没写进库就把上面还回去的库存也撤回，否则作品还在、库存却被还了一次，再删一次会还两次
+            context.rollback()
+            // 失败 save 会让被删作品暂时从同一 context 的查询结果里消失；处理后作品列表才能立刻看到它还在
+            context.processPendingChanges()
+            toastStyle = .failure
+            toast = "删除失败，请重试"
+            NSLog("WorkDetailView 删除作品失败：\(error)")
         }
     }
 }

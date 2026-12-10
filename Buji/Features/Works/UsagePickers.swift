@@ -84,6 +84,9 @@ struct SupplyPickerSheet: View {
 
     @Environment(\.dismiss) private var dismiss
 
+    /// 与 WorkFormView 的可用量 / 单价口径一致：旧库的负库存、负单价按 0 显示
+    private func sanitized(_ v: Double) -> Double { v.isFinite ? max(0, v) : 0 }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -104,7 +107,7 @@ struct SupplyPickerSheet: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(supply.name)
                                             .foregroundStyle(.primary)
-                                        Text("\(supply.priceLabel) · 库存 \(Fmt.number(supply.stockQuantity)) \(supply.unit)")
+                                        Text("\(Fmt.money(sanitized(supply.unitPrice)))/\(supply.unit) · 库存 \(Fmt.number(sanitized(supply.stockQuantity))) \(supply.unit)")
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }

@@ -49,7 +49,7 @@ struct SettingsDataView: View {
             } header: {
                 Text("识别模型")
             } footer: {
-                Text("拍照自动识别颜色与花纹所需，下载一次后完全离线使用。下载失败时，可在 GitHub（dkleo11/buji-coreml-model）手动下载 \(ModelStore.manualDownloadFileName)，用「从文件导入」选中它，无需解压。")
+                Text("拍照自动识别颜色与花纹所需，下载一次后完全离线使用。下载失败时，可在 GitHub（dkleo11/buji-coreml-model）手动下载 \(ModelStore.manualDownloadFileName)，用「从文件导入模型包」选中它，无需解压。")
             }
         }
         .navigationTitle("数据管理")
@@ -65,6 +65,23 @@ struct SettingsDataView: View {
         switch modelStore.phase {
         case .installed:
             LabeledContent("识别模型", value: "已安装")
+            if let failure = modelStore.lastImportFailure {
+                // 导入失败不会动磁盘上已安装的模型：已装模型仍可用，只是这一次导入没成功。
+                // 不展示这段的话，用户从导入页回到设置页就看不到失败原因，容易以为没导入过。
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("本次导入没有成功：\(failure)")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                    Text("原有的模型文件没有受影响，识别仍可正常使用。")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Button {
+                showImportSheet = true
+            } label: {
+                Label("从文件导入模型包", systemImage: "square.and.arrow.down")
+            }
             Button(role: .destructive) {
                 confirmRemoveModels = true
             } label: {
@@ -108,7 +125,8 @@ struct SettingsDataView: View {
             LabeledContent("识别模型", value: "正在安装…")
         case .failed(let message):
             VStack(alignment: .leading, spacing: 6) {
-                Text("下载失败")
+                // 1.3.0 起这个分支也可能是「导入失败：…」，不再只有下载失败
+                Text("安装失败")
                     .font(.footnote)
                     .foregroundStyle(.red)
                 Text(message)

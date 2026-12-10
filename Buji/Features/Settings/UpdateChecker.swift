@@ -36,7 +36,9 @@ final class UpdateChecker: ObservableObject {
     @Published var prompt: NewVersion?
 
     private let defaults = UserDefaults.standard
-    private var isChecking = false
+    /// 正在进行的检查（自动 / 手动共用）。手动点「立即检查」撞上启动时的自动检查时，
+    /// 旧实现直接返回 .failed，设置页会误报「请确认网络后重试」；现在改为等这一次的结果。
+    private var inFlightCheck: Task<ManualResult, Never>?
     /// 自动检查节流：两小时内不重复请求网络；手动检查不受限
     private let autoCheckInterval: TimeInterval = 2 * 3600
 
@@ -45,27 +47,38 @@ final class UpdateChecker: ObservableObject {
         static let promptedVersion = "updatePromptedVersion"
     }
 
-    /// 自动检查（启动 / 回前台时调用）：按节流跳过
+    /// 自动检查（启动 / 回前台时调用）：按节流跳过；已有检查在跑就不再发一次
     func checkIfDue() async {
-        guard !isChecking else { return }
+        if inFlightCheck != nil { return }
         if let last = defaults.object(forKey: Keys.lastCheckAt) as? Date,
            Date().timeIntervalSince(last) < autoCheckInterval {
             return
         }
-        _ = await runCheck()
+        _ = await startCheck()
     }
 
     /// 手动检查（设置页「立即检查」）
     func checkNow() async -> ManualResult {
-        await runCheck()
+        await startCheck()
     }
 
     // MARK: - 检查
 
+    /// 单次检查的唯一入口：已有在跑的检查就复用它，不并发、也不误报失败
+    private func startCheck() async -> ManualResult {
+        if let running = inFlightCheck {
+            return await running.value
+        }
+        let task = Task { @MainActor in
+            await self.runCheck()
+        }
+        inFlightCheck = task
+        return await task.value
+    }
+
     private func runCheck() async -> ManualResult {
-        guard !isChecking else { return .failed }
-        isChecking = true
-        defer { isChecking = false }
+        // 任务结束时清空引用（defer 在任务内部执行，先于各个 await 方恢复）
+        defer { inFlightCheck = nil }
         defaults.set(Date(), forKey: Keys.lastCheckAt)
 
         var request = URLRequest(url: sourceURL)
@@ -84,8 +97,10 @@ final class UpdateChecker: ObservableObject {
             if defaults.string(forKey: Keys.promptedVersion) == key {
                 return .alreadyNotified(remote.version)
             }
-            // 先落记录再弹窗：同一个版本无论检查多少次都只提示一次
-            defaults.set(key, forKey: Keys.promptedVersion)
+            // 不在这里记 promptedVersion：此刻弹窗只是「交给根视图排队」。前面还有数据库告警 /
+            // 模型询问 / 说明页时，用户可能在弹窗出现前就杀掉 App；先落记录会让这个版本
+            // 永远不再提示（文案承诺的是「发现更新时提示一次」，不是「检测到一次」）。
+            // 改为用户真正关掉弹窗时由 markPromptDismissed() 落记录。
             prompt = NewVersion(
                 version: remote.version,
                 build: remote.buildVersion,
@@ -95,6 +110,14 @@ final class UpdateChecker: ObservableObject {
         } catch {
             return .failed
         }
+    }
+
+    /// 根视图的更新弹窗被用户关闭后调用：这时才把「该版本已提示过」落盘。
+    /// 弹窗因排队 / 被杀没真正出现时不会走到这里，下次启动还能再提示同一版本。
+    func markPromptDismissed() {
+        guard let item = prompt else { return }
+        defaults.set("\(item.version)/\(item.build)", forKey: Keys.promptedVersion)
+        prompt = nil
     }
 
     private func latestVersion(in data: Data) throws -> RemoteVersion? {
@@ -140,7 +163,7 @@ final class UpdateChecker: ObservableObject {
 
     private var sourceURL: URL {
         #if DEBUG
-        // 模拟器联调可用本地 mock 源：simctl launch 时设置 UPDATE_CHECK_SOURCE_URL
+        // 联调可用本地 mock 源：simctl launch 时设置 UPDATE_CHECK_SOURCE_URL
         if let raw = ProcessInfo.processInfo.environment["UPDATE_CHECK_SOURCE_URL"],
            let url = URL(string: raw) {
             return url
@@ -152,11 +175,12 @@ final class UpdateChecker: ObservableObject {
 
 // MARK: - 界面接线
 
-/// 更新检查的界面接线：App 启动 / 回到前台时自动检查，发现新版本弹一次窗
+/// 更新检查的界面接线：App 启动 / 回到前台时自动检查。
+/// 发现新版本后的弹窗由 `RootTabView` 统一排队（数据库告警 > 模型询问 > 更新提示），
+/// 这里不再自己挂 alert：三处弹窗各自 `isPresented` 会在首启同帧争抢，后一个被系统丢掉。
 struct UpdateCheckLifecycle: ViewModifier {
     @AppStorage("autoUpdateCheck") private var autoUpdateCheck = true
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.openURL) private var openURL
     @ObservedObject private var checker = UpdateChecker.shared
 
     func body(content: Content) -> some View {
@@ -169,31 +193,6 @@ struct UpdateCheckLifecycle: ViewModifier {
                 guard phase == .active, autoUpdateCheck else { return }
                 Task { await checker.checkIfDue() }
             }
-            .alert(
-                alertTitle,
-                isPresented: Binding(
-                    get: { checker.prompt != nil },
-                    set: { showing in if !showing { checker.prompt = nil } }
-                ),
-                presenting: checker.prompt
-            ) { _ in
-                Button("前往下载") { openURL(UpdateChecker.downloadPageURL) }
-                Button("以后再说", role: .cancel) {}
-            } message: { item in
-                Text(alertMessage(for: item))
-            }
-    }
-
-    private var alertTitle: String {
-        if let prompt = checker.prompt { return "发现新版本 \(prompt.version)" }
-        return "发现新版本"
-    }
-
-    private func alertMessage(for item: UpdateChecker.NewVersion) -> String {
-        var parts: [String] = []
-        if !item.notes.isEmpty { parts.append(item.notes) }
-        parts.append("在 AltStore / 侧载工具里刷新软件源即可更新，也可以点「前往下载」打开 GitHub 发布页。")
-        return parts.joined(separator: "\n\n")
     }
 }
 
